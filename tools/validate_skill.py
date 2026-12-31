@@ -2,7 +2,11 @@
 """Validate the property_listing_report skill package for Meta Muse.
 
 Stdlib only. Checks the Muse native custom-skill format:
-  custom-skills/<name>/{skill.yaml, SKILL.md, config.json, assets/report-template.html}
+  <skill_folder>/{skill.yaml, SKILL.md, config.json, assets/report-template.html,
+                  scripts/build_report.py, scripts/fetch_photo.py,
+                  references/sources.md, references/placeholder-spec.md,
+                  references/troubleshooting.md}
+The install location is chosen by Muse; nothing here assumes a fixed path.
 
 Usage:
   python3 tools/validate_skill.py <skill_folder> [--zip <zip>] [--report <report.html>]
@@ -13,13 +17,28 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 import urllib.parse
+from html.parser import HTMLParser
 
 RESULTS = []
+TINY_JPEG = ("/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a"
+             "HBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIy"
+             "MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAABAAEDASIA"
+             "AhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQA"
+             "AAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3"
+             "ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWm"
+             "p6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEA"
+             "AwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSEx"
+             "BhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElK"
+             "U1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3"
+             "uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iii"
+             "gD//2Q==")
 
 
 def check(ok, label, detail=""):
@@ -66,7 +85,9 @@ def validate_folder(folder, label, expect_name=None):
         check(folder_base == expect_name, "%s folder basename == %s" % (label, expect_name), folder_base)
 
     # ---------- layout ----------
-    req = ["skill.yaml", "SKILL.md", "config.json", "assets/report-template.html"]
+    req = ["skill.yaml", "SKILL.md", "config.json", "assets/report-template.html",
+           "scripts/build_report.py", "scripts/fetch_photo.py", "references/sources.md",
+           "references/placeholder-spec.md", "references/troubleshooting.md"]
     for r in req:
         check(os.path.isfile(os.path.join(folder, r)), "%s exists: %s" % (label, r))
     check(bool(re.match(r"^[a-z0-9_]+$", base)), "%s skill name is snake_case (lowercase letters, digits, underscore)" % label, base)
@@ -78,6 +99,8 @@ def validate_folder(folder, label, expect_name=None):
     allowed_extra = {"assets/favicon.svg", "README.md", "sample-report.html"}
     stray = [f for f in files if f not in req and f not in allowed_extra and not f.startswith("tools/")]
     check(not stray, "%s has no stray files" % label, stray or sorted(files))
+    stray_py = [f for f in files if f.startswith("assets/") and f.endswith(".py")]
+    check(not stray_py, "%s keeps Python scripts out of assets/ (all under scripts/)" % label, stray_py)
     files = [f for f in files if f in req or f in allowed_extra]
 
     # ---------- encodings ----------
@@ -101,6 +124,7 @@ def validate_folder(folder, label, expect_name=None):
     check(isinstance(d, str) and 40 <= len(d) <= 300, "%s description length 40-300" % label, len(d))
     check(len(y) == len(need), "%s skill.yaml has no unknown keys" % label, len(y))
     check(y.get("include_in_prompt") in (True, False), "%s include_in_prompt is boolean" % label, y.get("include_in_prompt"))
+    check(y.get("include_in_prompt") is False, "%s include_in_prompt is false (not pinned into every prompt)" % label, y.get("include_in_prompt"))
     for kw in ["地址", "房源链接", "MLS", "report", "brief", "summary", "报告", "简报"]:
         check(kw in d, "%s description mentions trigger keyword %r" % (label, kw))
 
@@ -111,18 +135,124 @@ def validate_folder(folder, label, expect_name=None):
     check(lines[0].startswith("# ") and y["title"].split(" · ")[-1] in lines[0], "%s SKILL.md opens with # title" % label, lines[0])
     h2 = [l for l in lines if l.startswith("## ")]
     check(len(h2) >= 3, "%s SKILL.md has >=3 level-2 sections" % label, len(h2))
-    check(40 <= len(lines) <= 600, "%s SKILL.md line count 40-600" % label, len(lines))
+    check(40 <= len(lines) <= 200, "%s SKILL.md stays slim: 40-200 lines" % label, len(lines))
+    check(len(s.encode("utf-8")) <= 22 * 1024, "%s SKILL.md stays slim: <= 22 KB (was 44 KB)" % label, round(len(s.encode("utf-8")) / 1024, 1))
+    check(not re.search(r"[\u2460-\u2473]|[（(]\s*[1-9]\s*[)）]", s),
+          "%s SKILL.md uses no circled or bracketed numbering" % label)
     bad = re.findall(r"\{\{|\}\}|\bTODO\b|\bFIXME\b|\bTBD\b|XXX", s)
     check(not bad, "%s SKILL.md has no placeholder markers" % label, bad[:5])
     check("property-listing-report" not in s and "property-listing-report" not in y.get("description", ""),
           "%s no leftover kebab-case skill name" % label)
     check(h2 and h2[-1].strip() == "## Available connectors", "%s closing ## Available connectors section" % label, h2[-1] if h2 else "")
-    for pathbit in ["~/workspace/custom-skills/property_listing_report/config.json",
-                    "~/workspace/custom-skills/property_listing_report/assets/report-template.html",
-                    "~/workspace/reports/"]:
-        check(pathbit in s, "%s SKILL.md names path %s" % (label, pathbit))
-    check("mkdir -p ~/workspace/reports" in s, "%s SKILL.md creates reports dir when missing" % label)
+    check("custom-skills" not in s, "%s SKILL.md does not hardcode the skill install path" % label)
+    check("本文件 `SKILL.md` 所在目录" in s, "%s SKILL.md defines skill directory as the folder holding SKILL.md" % label)
+    for rel in ["assets/report-template.html", "scripts/build_report.py", "scripts/fetch_photo.py",
+                "config.json", "skill.yaml", "references/sources.md", "references/placeholder-spec.md",
+                "references/troubleshooting.md"]:
+        check(rel in s, "%s SKILL.md names relative file %s" % (label, rel))
+    check("~/workspace/property_listing_reports/" in s, "%s SKILL.md names reports output path ~/workspace/property_listing_reports/" % label)
+    CD_PREFIX = 'cd "<技能目录>" && '
+    check(CD_PREFIX + "python3 scripts/build_report.py" in s and "--schema" in s,
+          "%s SKILL.md gives build command (quoted cd into skill dir) and schema mode" % label)
+    check(CD_PREFIX + "python3 scripts/fetch_photo.py" in s and "--inject" in s,
+          "%s SKILL.md explains photo injection via fetch_photo.py (quoted cd into skill dir)" % label)
+    bare_cmds = []
+    for m in re.finditer(r"python3 scripts/(?:build_report|fetch_photo)\.py", s):
+        prefix = s[max(0, m.start() - len(CD_PREFIX)):m.start()]
+        bare_cmds.append(prefix == CD_PREFIX)
+    check(len(bare_cmds) >= 3 and all(bare_cmds),
+          "%s every script command in SKILL.md changes into the skill dir first" % label, bare_cmds)
+    check("授权提示" in s and "点「允许」" in s, "%s SKILL.md tells the user to approve Muse's send-permission prompt" % label)
+    check("一个详情页只读一次" in s, "%s SKILL.md says read each detail page once" % label)
+    check("登录求助串行合并" in s and "只发一条合并提示" in s, "%s SKILL.md serialises/merges login prompts across sources" % label)
+    check("## 进度反馈" in s and "4 步计划" in s and "每进入一步先发一行进度" in s and "空等" in s,
+          "%s SKILL.md shows a 4-step plan and a one-line progress update per step (sidebar/assistant status)" % label)
+    check("原生任务或计划工具" in s and "侧栏" in s, "%s SKILL.md syncs step status to Muse's native task/plan display" % label)
+    check("能反映房屋本身面貌" in s and "航拍" in s and "户型图" in s and "不盲取第一张" in s,
+          "%s SKILL.md requires a photo that shows the home itself (skips aerial/floor-plan images)" % label)
+    check("优先 Realtor.ca 图库照片" in s, "%s SKILL.md prefers Realtor.ca's small gallery photos" % label)
+    check("1MB" in s and "1.6MB" in s and "python3 -m pip install --user Pillow" in s,
+          "%s SKILL.md states the 1 MB photo / 1.6 MB HTML limits and the Pillow install attempt" % label)
     check("muse.connector_search" in s and "muse.skill_search" in s, "%s SKILL.md names connector/skill search fallback" % label)
+    refs = {}
+    for rp in ["references/sources.md", "references/placeholder-spec.md", "references/troubleshooting.md"]:
+        refs[rp] = read_text(os.path.join(folder, rp))
+        check("custom-skills" not in refs[rp], "%s %s does not hardcode the skill install path" % (label, rp))
+    for rp in ["references/placeholder-spec.md", "references/troubleshooting.md"]:
+        check("fetch_photo.py" in refs[rp], "%s %s mentions fetch_photo.py" % (label, rp))
+    src_doc = refs["references/sources.md"]
+    check("HouseSigma" in src_doc and "Realtor.ca" in src_doc and "MLS" in src_doc and "同构字段表" in src_doc,
+          "%s references/sources.md holds per-site rules and the field table" % label)
+    check(all(k in src_doc for k in ["Days on Market", "SigmaEstimate", "Agreement required", "id_listing", "Time on REALTOR.ca"]),
+          "%s references/sources.md keeps the key site-specific caveats" % label)
+    check("## 5. 封面照片" in src_doc and "航拍" in src_doc and "户型图" in src_doc and "Realtor.ca 优先" in src_doc and "85–170KB" in src_doc,
+          "%s references/sources.md section 5 explains how to pick a real cover photo per site" % label)
+    spec_doc = refs["references/placeholder-spec.md"]
+    check("≤ 1MB" in spec_doc and "1.6MB" in spec_doc and "300KB" not in spec_doc and "600KB" not in spec_doc,
+          "%s references/placeholder-spec.md carries the 1 MB / 1.6 MB limits (no stale 300KB/600KB)" % label)
+    check(spec_doc.count('cd "<技能目录>" && python3 scripts/') >= 5 and "cd <技能目录>" not in spec_doc,
+          "%s references/placeholder-spec.md commands quote the skill dir path" % label)
+    trb_doc = refs["references/troubleshooting.md"]
+    check("航拍" in trb_doc and "户型图" in trb_doc and "python3 -m pip install --user Pillow" in trb_doc and "300KB" not in trb_doc,
+          "%s references/troubleshooting.md covers non-house photos and the Pillow install fallback" % label)
+    check("300KB" not in s and "600KB" not in s and "300 KB" not in s,
+          "%s SKILL.md has no stale 300KB/600KB limits" % label)
+    doc = s + "\n" + "\n".join(refs.values())
+
+    # ---------- build_report.py (static) ----------
+    bs = read_text(os.path.join(folder, "scripts", "build_report.py"))
+    import ast
+    try:
+        tree = ast.parse(bs)
+        mods = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                mods.update(a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                mods.add(node.module.split(".")[0])
+        allowed_mods = {"argparse", "base64", "datetime", "html", "json", "os", "re", "sys", "unicodedata"}
+        check(mods <= allowed_mods, "%s build_report.py imports stdlib only" % label, sorted(mods - allowed_mods))
+    except SyntaxError as exc:
+        check(False, "%s build_report.py parses cleanly" % label, exc)
+    check("os.path.dirname(os.path.abspath(__file__))" in bs, "%s build_report.py locates the template relative to itself" % label)
+    check("os.path.dirname(HERE)" in bs and '"assets", "report-template.html"' in bs,
+          "%s build_report.py reads assets/report-template.html from the sibling assets/ folder" % label)
+    check("assets/build_report.py" not in doc and "assets/fetch_photo.py" not in doc,
+          "%s docs have no stale assets/ script paths (scripts live in scripts/)" % label)
+    check("property_listing_reports" in bs and "os.makedirs" in bs, "%s build_report.py writes to ~/workspace/property_listing_reports and creates it" % label)
+    for needle in ["DEFAULT_STAT_LABELS", "DEFAULT_DISCLAIMER_ZH", "derive_slug", "collapse_pairs", "pair_money_warnings"]:
+        check(needle in bs, "%s build_report.py provides %s" % (label, needle))
+
+    # ---------- fetch_photo.py (static) ----------
+    fs = read_text(os.path.join(folder, "scripts", "fetch_photo.py"))
+    try:
+        ftree = ast.parse(fs)
+        fmods = set()
+        for node in ast.walk(ftree):
+            if isinstance(node, ast.Import):
+                fmods.update(a.name.split(".")[0] for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                fmods.add(node.module.split(".")[0])
+        f_allowed = {"argparse", "base64", "io", "json", "os", "re", "shutil", "subprocess",
+                     "sys", "tempfile", "urllib"}
+        f_optional = {"PIL"}
+        check(fmods <= (f_allowed | f_optional), "%s fetch_photo.py imports stdlib (PIL optional) only" % label,
+              sorted(fmods - f_allowed - f_optional))
+        check("PIL" in fmods, "%s fetch_photo.py offers Pillow compression" % label)
+        check("ffmpeg" in fs, "%s fetch_photo.py offers ffmpeg fallback" % label)
+    except SyntaxError as exc:
+        check(False, "%s fetch_photo.py parses cleanly" % label, exc)
+    check("MAX_BYTES = 1024 * 1024" in fs and "300 * 1024" not in fs and "300 KB" not in fs,
+          "%s fetch_photo.py enforces the 1 MB photo limit (no stale 300 KB limit)" % label)
+    check("pip install --user Pillow" in fs, "%s fetch_photo.py failure message points to the Pillow install fallback" % label)
+    check("MAX_PHOTO_BYTES = 1024 * 1024" in bs and "MAX_HTML_BYTES = 1600 * 1024" in bs,
+          "%s build_report.py allows a 1 MB photo inside a 1.6 MB report" % label)
+    check('reconfigure(errors="replace")' in fs and 'reconfigure(errors="replace")' in bs,
+          "%s scripts stay printable on non-UTF-8 consoles (stdout errors=replace)" % label)
+    check("LONG_EDGE = 1280" in fs and "QUALITY = 80" in fs, "%s fetch_photo.py uses 1280 px / quality 80 targets" % label)
+    check("HERO_IMAGE_URL" in fs and "HERO_PLACEHOLDER" in fs and "os.replace" in fs,
+          "%s fetch_photo.py injects data URI and flips HERO_PLACEHOLDER atomically" % label)
+    check("urllib.request" in fs and 're.match(r"^https?://"' in fs, "%s fetch_photo.py accepts http(s) URLs and local files" % label)
 
     # ---------- config.json ----------
     cfg = json.loads(read_text(os.path.join(folder, "config.json")))
@@ -141,23 +271,23 @@ def validate_folder(folder, label, expect_name=None):
     ph = sorted(set(re.findall(r"\{\{([A-Z0-9_]+)\}\}", tpl)))
     check(all(re.match(r"^[A-Z0-9_]+$", p) for p in ph), "%s template placeholders are UPPER_SNAKE" % label, len(ph))
     for p in ph:
-        if p in s:
+        if p in doc:
             continue
         stem = p.rsplit("_", 1)[0]
-        ok = stem + "_ZH" in s or stem + "_EN" in s or stem in s
-        check(ok, "%s SKILL.md documents placeholder %s" % (label, p))
+        ok = stem + "_ZH" in doc or stem + "_EN" in doc or stem in doc
+        check(ok, "%s skill docs cover placeholder %s" % (label, p))
     rep = re.findall(r"<!--\s*REPEAT:([A-Z_]+)\s*-->(.*?)<!--\s*/REPEAT:\1\s*-->", tpl, re.S)
     rep_names = [r[0] for r in rep]
     opens = re.findall(r"<!--\s*REPEAT:([A-Z_]+)\s*-->", tpl)
     closes = re.findall(r"<!--\s*/REPEAT:([A-Z_]+)\s*-->", tpl)
     check(sorted(opens) == sorted(closes) and len(rep) == len(opens), "%s template REPEAT blocks balanced" % label, sorted(set(opens)))
     for n in sorted(set(opens)):
-        check(n in s, "%s SKILL.md mentions REPEAT block %s" % (label, n))
+        check(n in doc, "%s skill docs mention REPEAT block %s" % (label, n))
     opts = re.findall(r"<!--\s*OPTIONAL:([A-Z_]+)\s*-->", tpl)
     optc = re.findall(r"<!--\s*/OPTIONAL:([A-Z_]+)\s*-->", tpl)
     check(sorted(opts) == sorted(optc), "%s template OPTIONAL blocks balanced" % label, sorted(opts))
     for n in sorted(set(opts)):
-        check(n in s, "%s SKILL.md mentions OPTIONAL block %s" % (label, n))
+        check(n in doc, "%s skill docs mention OPTIONAL block %s" % (label, n))
     m = re.search(r'<link rel="icon" type="image/svg\+xml" href="data:image/svg\+xml,([^"]+)">', tpl)
     ok_svg = False
     if m:
@@ -183,27 +313,397 @@ def validate_folder(folder, label, expect_name=None):
     check('id="langswitch"' in tpl and "#langswitch:checked ~ .sheet .t-zh{display:none}" in tpl, "%s template CSS-only language switch" % label)
     check("http://" not in tpl.replace("http://www.w3.org", "") and "<script" not in tpl, "%s template has no external scripts or http assets" % label)
 
-    # ---------- runtime path simulation ----------
+    # every visible text node in the template must be inside t-zh/t-en or built only from single-value placeholders
+    class _BareText(HTMLParser):
+        def __init__(self):
+            HTMLParser.__init__(self)
+            self.stack = []
+            self.skip = 0
+            self.bare = []
+
+        def handle_starttag(self, tag, attrs):
+            cls = dict(attrs).get("class", "") or ""
+            self.stack.append((tag, cls))
+            if tag in ("style", "script"):
+                self.skip += 1
+
+        def handle_endtag(self, tag):
+            for k in range(len(self.stack) - 1, -1, -1):
+                if self.stack[k][0] == tag:
+                    if tag in ("style", "script"):
+                        self.skip = max(0, self.skip - 1)
+                    del self.stack[k:]
+                    break
+
+        def handle_data(self, data):
+            if self.skip or not data.strip():
+                return
+            cls = " ".join(c for _, c in self.stack)
+            if "t-zh" in cls or "t-en" in cls:
+                return
+            self.bare.append(data.strip())
+
+    hp = _BareText()
+    hp.feed(tpl)
+    bad_bare = []
+    for txt in hp.bare:
+        names = re.findall(r"\{\{([A-Z0-9_]+)\}\}", txt)
+        rest = re.sub(r"\{\{[A-Z0-9_]+\}\}", "", txt)
+        if any(n.endswith(("_ZH", "_EN")) for n in names) or re.sub(r"[ ·\-–—/:,()]", "", rest).strip():
+            bad_bare.append(txt[:60])
+    check(len(hp.bare) >= 8 and not bad_bare,
+          "%s template: all visible text is inside t-zh/t-en or built from single-value placeholders" % label,
+          bad_bare[:5] or len(hp.bare))
+
+    # ---------- runtime path simulation (install location is arbitrary) ----------
     fake_home = tempfile.mkdtemp(prefix="muse_sim_home_")
-    sim_skill = os.path.join(fake_home, "workspace", "custom-skills", base)
+    sim_skill = os.path.join(fake_home, "muse-skills", base)
     for r in files:
         dst = os.path.join(sim_skill, r)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         if os.path.abspath(os.path.join(folder, r)) != os.path.abspath(dst):
             open(dst, "wb").write(open(os.path.join(folder, r), "rb").read())
-    # "~" in SKILL.md resolves to fake_home/workspace? No: skill paths are ~/workspace/... where ~ is home
-    tpl_rel = os.path.join("workspace", "custom-skills", base, "assets", "report-template.html")
-    cfg_rel = os.path.join("workspace", "custom-skills", base, "config.json")
-    check(os.path.isfile(os.path.join(fake_home, tpl_rel)), "%s simulated install: template reachable at ~/workspace/custom-skills/%s/assets/..." % (label, base))
-    check(os.path.isfile(os.path.join(fake_home, cfg_rel)), "%s simulated install: config reachable" % label)
+    check(os.path.isfile(os.path.join(sim_skill, "assets", "report-template.html")),
+          "%s simulated install (arbitrary dir): template found relative to SKILL.md" % label)
+    check(os.path.isfile(os.path.join(sim_skill, "config.json")),
+          "%s simulated install (arbitrary dir): config found relative to SKILL.md" % label)
     # reports dir creatable
-    rdir = os.path.join(fake_home, "workspace", "reports")
+    rdir = os.path.join(fake_home, "workspace", "property_listing_reports")
     os.makedirs(rdir, exist_ok=True)
-    check(os.path.isdir(rdir), "%s simulated install: ~/workspace/reports creatable" % label)
+    check(os.path.isdir(rdir), "%s simulated install: ~/workspace/property_listing_reports creatable" % label)
+
+    # ---------- build_report.py + fetch_photo.py runtime self-test (from the arbitrary install dir) ----------
+    selftest_build(sim_skill, label, tpl)
+    selftest_photo(sim_skill, label, tpl)
 
     # ---------- source identity hashes ----------
     hashes = {r: hashlib.sha256(open(os.path.join(folder, r), "rb").read()).hexdigest() for r in files}
     return dict(base=base, files=files, hashes=hashes, fake_home=fake_home, sim_skill=sim_skill)
+
+
+def build_fixture(tpl):
+    """Minimal valid data set derived from the template itself."""
+    field_part = re.sub(r"<!--\s*REPEAT:([A-Z_]+)\s*-->.*?<!--\s*/REPEAT:\1\s*-->", "", tpl, flags=re.S)
+    fields = {}
+    for n in sorted(set(re.findall(r"\{\{([A-Z0-9_]+)\}\}", field_part))):
+        if n == "LANG_EN_CHECKED":
+            v = ""
+        elif n == "HERO_IMAGE_URL":
+            v = "data:image/jpeg;base64," + TINY_JPEG
+        elif n == "GENERATED_DATE":
+            v = "2026-12-31"
+        elif n == "GENERATED_TIME":
+            v = "12:00"
+        elif n == "TITLE":
+            v = "4010 - 4670 Assembly Way, Burnaby · 房源简报"
+        elif n == "ADDRESS":
+            v = "4010 - 4670 Assembly Way"
+        elif n == "ADDRESS_SUB":
+            v = "Burnaby, BC V5H 0H3"
+        elif n == "HERO_IMAGE_CAPTION_ZH":
+            v = "封面照片 · 来源 Example"
+        elif n == "HERO_IMAGE_CAPTION_EN":
+            v = "Cover photo · via Example"
+        elif n == "BADGE_META_ZH":
+            v = "MLS® W12345678 · 2 处来源核验"
+        elif n == "BADGE_META_EN":
+            v = "MLS® W12345678 · verified across 2 sources"
+        elif n.endswith("_ZH"):
+            v = "示例中文文本"
+        elif n.endswith("_EN"):
+            v = "Sample English text"
+        elif n.endswith("_VALUE") or n == "HIST_PRICE":
+            v = "$899,900"
+        else:
+            v = "示例值"
+        fields[n] = v
+    counts = {"FACT_ROWS": 8, "HIGHLIGHTS": 3, "HISTORY_ROWS": 2, "VALUATION_ROWS": 1,
+              "SOURCE_ROWS": 2, "VERIFY_NOTES": 2, "CAVEATS": 4}
+    repeats = {}
+    for name, block in re.findall(r"<!--\s*REPEAT:([A-Z_]+)\s*-->(.*?)<!--\s*/REPEAT:\1\s*-->", tpl, re.S):
+        keys = sorted(set(re.findall(r"\{\{([A-Z0-9_]+)\}\}", block)))
+        rows = []
+        for _ in range(counts.get(name, 1)):
+            row = {}
+            for k in keys:
+                if k.endswith("_ZH"):
+                    row[k] = "中文内容"
+                elif k.endswith("_EN"):
+                    row[k] = "English content"
+                elif k == "SRC_URL":
+                    row[k] = "https://example.com/listing"
+                elif k == "SRC_NAME":
+                    row[k] = "Example"
+                elif k == "SRC_FETCHED":
+                    row[k] = "2026-12-31 12:00 (UTC+8)"
+                elif k == "HIST_DATE":
+                    row[k] = "2026-01-01"
+                elif k == "HIST_PRICE":
+                    row[k] = "$899,900"
+                elif k == "VALU_SOURCE":
+                    row[k] = "Example · Estimate"
+                else:
+                    row[k] = "示例"
+            rows.append(row)
+        repeats[name] = rows
+    return {
+        "slug": "example-address",
+        "date": "20261231",
+        "optional": {"HIGHLIGHTS": True, "HISTORY": True, "VALUATION": True,
+                     "VERIFY_NOTES": True, "HERO_PLACEHOLDER": False},
+        "fields": fields,
+        "repeats": repeats,
+    }
+
+
+def selftest_build(skill_dir, label, tpl):
+    script = os.path.join(skill_dir, "scripts", "build_report.py")
+    tmp = tempfile.mkdtemp(prefix="muse_build_test_")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+
+    def run(args, extra_env=None):
+        e = dict(env)
+        if extra_env:
+            e.update(extra_env)
+        r = subprocess.run([sys.executable, script] + args, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env=e)
+        out = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
+        return r.returncode, out
+
+    def write_json(name, obj):
+        p = os.path.join(tmp, name)
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False)
+        return p
+
+    try:
+        rc, out = run(["--schema"])
+        check(rc == 0 and "FACT_ROWS" in out and "SUMMARY_ZH" in out,
+              "%s build_report.py --schema lists keys" % label, out[:200] if rc else "")
+        try:
+            schema = json.loads(out)
+            check("field_pairs" in schema and "defaults" in schema and "hints" in schema
+                  and len(schema.get("hints", {})) >= 35,
+                  "%s build_report.py --schema gives pairs, defaults and hints" % label)
+        except Exception as exc:  # noqa: BLE001
+            check(False, "%s build_report.py --schema is valid JSON" % label, exc)
+
+        data = build_fixture(tpl)
+        dpath = write_json("data.json", data)
+        out_html = os.path.join(tmp, "out.html")
+        rc, msg = run([dpath, "--out", out_html])
+        ok = rc == 0 and os.path.isfile(out_html)
+        check(ok, "%s build_report.py builds a valid report from fixture data" % label, msg[:300] if not ok else "")
+        if ok:
+            html = read_text(out_html)
+            check("{{" not in html and "<!-- REPEAT" not in html and "<!-- OPTIONAL" not in html,
+                  "%s fixture output keeps no placeholders or markers" % label)
+            check("data:image/jpeg;base64," in html, "%s fixture output embeds the photo" % label)
+            check('rel="icon" type="image/svg+xml"' in html and 'id="langswitch"' in html,
+                  "%s fixture output keeps favicon and CSS switch" % label)
+
+        # non-UTF-8 console (e.g. legacy cp1252 Windows): status lines must not crash the build
+        cp_html = os.path.join(tmp, "cp1252.html")
+        rc_cp, out_cp = run([dpath, "--out", cp_html], {"PYTHONIOENCODING": "cp1252:strict"})
+        check(rc_cp == 0 and os.path.isfile(cp_html) and "Traceback" not in out_cp,
+              "%s build_report.py still succeeds when stdout is cp1252:strict" % label,
+              out_cp[-200:] if rc_cp != 0 else "")
+
+        # missing field rejected
+        bad = json.loads(json.dumps(data))
+        bad["fields"].pop("SUMMARY_EN")
+        rc, _ = run([write_json("bad.json", bad), "--out", os.path.join(tmp, "bad.html")])
+        check(rc != 0 and not os.path.isfile(os.path.join(tmp, "bad.html")),
+              "%s build_report.py rejects a missing field and writes nothing" % label)
+
+        # photo present but placeholder kept
+        bad2 = json.loads(json.dumps(data))
+        bad2["optional"]["HERO_PLACEHOLDER"] = True
+        rc, _ = run([write_json("bad2.json", bad2), "--out", os.path.join(tmp, "bad2.html")])
+        check(rc != 0, "%s build_report.py rejects photo present with placeholder kept" % label)
+
+        # caption contradicts photo state
+        bad3 = json.loads(json.dumps(data))
+        bad3["fields"]["HERO_IMAGE_CAPTION_ZH"] = "主图未获取 · 以来源页面为准"
+        bad3["fields"]["HERO_IMAGE_CAPTION_EN"] = "Photo not retrieved — see source pages"
+        rc, _ = run([write_json("bad3.json", bad3), "--out", os.path.join(tmp, "bad3.html")])
+        check(rc != 0, "%s build_report.py rejects a not-retrieved caption on a report that has a photo" % label)
+
+        # >1 MB photo rejected by the builder
+        big_photo = json.loads(json.dumps(data))
+        big_photo["fields"]["HERO_IMAGE_URL"] = "data:image/jpeg;base64," + base64.b64encode(
+            b"\xff\xd8\xff\xe0" + b"\x00" * (1025 * 1024)).decode("ascii")
+        rc, out = run([write_json("bigphoto.json", big_photo), "--out", os.path.join(tmp, "bigphoto.html")])
+        check(rc != 0 and "1 MB" in out, "%s build_report.py rejects an embedded photo over 1 MB" % label)
+
+        # external photo URL rejected (report must work offline)
+        bad4 = json.loads(json.dumps(data))
+        bad4["fields"]["HERO_IMAGE_URL"] = "https://example.com/photo.jpg"
+        rc, _ = run([write_json("bad4.json", bad4), "--out", os.path.join(tmp, "bad4.html")])
+        check(rc != 0, "%s build_report.py rejects an external HERO_IMAGE_URL" % label)
+
+        # badge source count mismatch rejected
+        bad5 = json.loads(json.dumps(data))
+        bad5["fields"]["BADGE_META_ZH"] = "MLS® W12345678 · 3 处来源核验"
+        rc, _ = run([write_json("bad5.json", bad5), "--out", os.path.join(tmp, "bad5.html")])
+        check(rc != 0, "%s build_report.py rejects a badge source count that disagrees with SOURCE_ROWS" % label)
+
+        # money token mismatch is a WARN, not a failure
+        warn_data = json.loads(json.dumps(data))
+        warn_data["fields"]["SUMMARY_ZH"] = "要价 $899,900，月管理费 $486"
+        warn_data["fields"]["SUMMARY_EN"] = "Asking $899,000, monthly fee $486"
+        rc, out = run([write_json("warn.json", warn_data), "--out", os.path.join(tmp, "warn.html")])
+        check(rc == 0 and "WARN:" in out and "金额" in out,
+              "%s build_report.py warns on _ZH/_EN money mismatch without failing" % label, out[:200] if rc else "")
+
+        # no-photo path: HERO_IMAGE_URL may be omitted, placeholder kept, caption says not retrieved
+        np_data = json.loads(json.dumps(data))
+        np_data["optional"]["HERO_PLACEHOLDER"] = True
+        np_data["fields"].pop("HERO_IMAGE_URL")
+        np_data["fields"]["HERO_IMAGE_CAPTION_ZH"] = "主图未获取 · 以来源页面为准"
+        np_data["fields"]["HERO_IMAGE_CAPTION_EN"] = "Photo not retrieved — see source pages"
+        rc, msg = run([write_json("nophoto.json", np_data), "--out", os.path.join(tmp, "nophoto.html")])
+        ok_np = rc == 0 and os.path.isfile(os.path.join(tmp, "nophoto.html"))
+        check(ok_np, "%s build_report.py accepts the no-photo path with HERO_IMAGE_URL omitted" % label, msg[:200] if not ok_np else "")
+        if ok_np:
+            nhtml = read_text(os.path.join(tmp, "nophoto.html"))
+            check("data:image/jpeg" not in nhtml and "fig-ph" in nhtml,
+                  "%s no-photo output keeps the placeholder layer and embeds no photo" % label)
+
+        # paired shorthand + omitted defaults; slug/date derived into the default output path
+        sd = json.loads(json.dumps(data))
+        field_part = re.sub(r"<!--\s*REPEAT:([A-Z_]+)\s*-->.*?<!--\s*/REPEAT:\1\s*-->", "", tpl, flags=re.S)
+        f_ph = set(re.findall(r"\{\{([A-Z0-9_]+)\}\}", field_part))
+        for base in sorted({k[:-3] for k in f_ph if k.endswith("_ZH") and k[:-3] + "_EN" in f_ph}):
+            zh, en = sd["fields"].pop(base + "_ZH"), sd["fields"].pop(base + "_EN")
+            sd["fields"][base] = {"zh": zh, "en": en} if base.startswith("STAT_") else [zh, en]
+        for k in ["GENERATED_DATE", "GENERATED_TIME", "TITLE", "STAT_1_LABEL", "STAT_2_LABEL",
+                  "STAT_3_LABEL", "STAT_4_LABEL", "DISCLAIMER"]:
+            sd["fields"].pop(k, None)
+        sd.pop("slug", None)
+        sd.pop("date", None)
+        for rows in sd["repeats"].values():
+            for row in rows:
+                rk = set(row)
+                for base in sorted({k[:-3] for k in rk if k.endswith("_ZH") and k[:-3] + "_EN" in rk}):
+                    row[base] = [row.pop(base + "_ZH"), row.pop(base + "_EN")]
+        fake_home = os.path.join(tmp, "home")
+        os.makedirs(fake_home, exist_ok=True)
+        rc, msg = run([write_json("short.json", sd)], {"HOME": fake_home, "USERPROFILE": fake_home})
+        rdir = os.path.join(fake_home, "workspace", "property_listing_reports")
+        made = sorted(os.listdir(rdir)) if os.path.isdir(rdir) else []
+        want_prefix = "listing-brief-4010-4670-assembly-way-burnaby-"
+        ok_sd = rc == 0 and len(made) == 1 and made[0].startswith(want_prefix) and made[0].endswith(".html")
+        check(ok_sd, "%s shorthand + defaults build OK and derive slug/date into the default filename" % label,
+              msg[:300] if not ok_sd else made[0])
+        if ok_sd:
+            shtml = read_text(os.path.join(rdir, made[0]))
+            check("挂牌价" in shtml and "Asking price" in shtml and "本报告由 AI 汇总多个房地产来源" in shtml,
+                  "%s omitted labels and disclaimer are filled with defaults" % label)
+            check("4010 - 4670 Assembly Way, Burnaby, BC V5H 0H3 · 房源简报" in shtml,
+                  "%s omitted TITLE defaults to <ADDRESS>, <ADDRESS_SUB> · 房源简报" % label)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def selftest_photo(skill_dir, label, tpl):
+    photo = os.path.join(skill_dir, "scripts", "fetch_photo.py")
+    builder = os.path.join(skill_dir, "scripts", "build_report.py")
+    tmp = tempfile.mkdtemp(prefix="muse_photo_test_")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+
+    def run(script, args, extra_env=None):
+        e = dict(env)
+        if extra_env:
+            e.update(extra_env)
+        r = subprocess.run([sys.executable, script] + args, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env=e)
+        return r.returncode, (r.stdout + r.stderr).decode("utf-8", "replace").strip()
+
+    try:
+        tiny = os.path.join(tmp, "tiny.jpg")
+        with open(tiny, "wb") as fh:
+            fh.write(base64.b64decode(TINY_JPEG))
+        data = build_fixture(tpl)
+        dpath = os.path.join(tmp, "data.json")
+        with open(dpath, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        rc, out = run(photo, [tiny, "--inject", dpath])
+        ok = rc == 0 and "OK:" in out
+        check(ok, "%s fetch_photo.py embeds a local JPEG into data.json" % label, out[:300] if not ok else "")
+        # non-UTF-8 console: OK line must still print and the data file must still be injected
+        dpath_cp = os.path.join(tmp, "data_cp1252.json")
+        with open(dpath_cp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        rc_cp, out_cp = run(photo, [tiny, "--inject", dpath_cp], {"PYTHONIOENCODING": "cp1252:strict"})
+        check(rc_cp == 0 and "OK:" in out_cp and "Traceback" not in out_cp,
+              "%s fetch_photo.py still succeeds when stdout is cp1252:strict" % label, out_cp[-200:] if rc_cp != 0 else "")
+        if ok:
+            with open(dpath, "r", encoding="utf-8") as fh:
+                injected = json.load(fh)
+            uri = injected["fields"]["HERO_IMAGE_URL"]
+            check(uri.startswith("data:image/jpeg;base64,") and injected["optional"]["HERO_PLACEHOLDER"] is False,
+                  "%s fetch_photo.py sets HERO_IMAGE_URL and HERO_PLACEHOLDER=false" % label)
+            out_html = os.path.join(tmp, "out.html")
+            rc2, msg2 = run(builder, [dpath, "--out", out_html])
+            check(rc2 == 0 and os.path.isfile(out_html) and "data:image/jpeg;base64," in read_text(out_html),
+                  "%s build_report.py accepts the injected data file end to end" % label, msg2[:200] if rc2 else "")
+
+        # non-image input: rejected, data file untouched
+        fake = os.path.join(tmp, "page.jpg")
+        with open(fake, "w", encoding="utf-8") as fh:
+            fh.write("<html><body>Sign in required</body></html>")
+        d2 = os.path.join(tmp, "data2.json")
+        with open(d2, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        before = open(d2, "rb").read()
+        rc, out = run(photo, [fake, "--inject", d2])
+        check(rc != 0 and "FAIL:" in out and open(d2, "rb").read() == before,
+              "%s fetch_photo.py rejects a non-image (e.g. login HTML) and leaves data.json untouched" % label,
+              out.splitlines()[0][:160] if out else "")
+
+        # between 300 KB and 1 MB: embedded as-is without PyPI/ffmpeg (the relaxed limit)
+        mid = os.path.join(tmp, "mid.jpg")
+        mid_blob = base64.b64decode(TINY_JPEG) + b"\x00" * (420 * 1024)
+        with open(mid, "wb") as fh:
+            fh.write(mid_blob)
+        d2b = os.path.join(tmp, "data2b.json")
+        with open(d2b, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        rc, out = run(photo, [mid, "--inject", d2b])
+        ok_mid = rc == 0 and "原图已达标直接内嵌" in out
+        if ok_mid:
+            injected_mid = json.load(open(d2b, "r", encoding="utf-8"))
+            uri_mid = injected_mid["fields"]["HERO_IMAGE_URL"]
+            ok_mid = base64.b64decode(uri_mid.split(",", 1)[1]) == mid_blob
+        check(ok_mid, "%s fetch_photo.py embeds a 300 KB-1 MB image as-is (no Pillow/ffmpeg needed)" % label,
+              out[:200] if not ok_mid else "")
+        out_html2 = os.path.join(tmp, "out_mid.html")
+        rc_mid, msg_mid = run(builder, [d2b, "--out", out_html2])
+        check(rc_mid == 0 and os.path.isfile(out_html2),
+              "%s build_report.py accepts a report with a >300 KB (<=1 MB) photo" % label,
+              msg_mid[:200] if rc_mid else "")
+
+        # over 1 MB, undecodable payload: rejected, data file untouched
+        big = os.path.join(tmp, "big.jpg")
+        with open(big, "wb") as fh:
+            fh.write(b"\xff\xd8\xff\xe0" + b"\x00" * (1100 * 1024))
+        d3 = os.path.join(tmp, "data3.json")
+        with open(d3, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        before3 = open(d3, "rb").read()
+        rc, out = run(photo, [big, "--inject", d3])
+        check(rc != 0 and "FAIL:" in out and "1 MB" in out and open(d3, "rb").read() == before3,
+              "%s fetch_photo.py rejects an >1 MB undecodable image and leaves data.json untouched" % label,
+              out.splitlines()[0][:160] if out else "")
+
+        # --uri-out writes only the data URI
+        uri_path = os.path.join(tmp, "uri.txt")
+        rc, out = run(photo, [tiny, "--uri-out", uri_path])
+        check(rc == 0 and os.path.isfile(uri_path) and read_text(uri_path).startswith("data:image/jpeg;base64,"),
+              "%s fetch_photo.py --uri-out writes a data URI" % label)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def validate_report(path, label):
@@ -216,7 +716,7 @@ def validate_report(path, label):
     check("data:image/jpeg;base64," in s, "%s embedded listing photo present" % label)
     check("@media print and (max-width:460px)" in s and ".table-wrap{overflow:visible}" in s, "%s print rules present" % label)
     check("双平台" not in s and "两平台" not in s, "%s no legacy dual-platform wording" % label)
-    check(len(s.encode("utf-8")) < 600 * 1024, "%s size under 600KB" % label, round(len(s.encode("utf-8")) / 1024, 1))
+    check(len(s.encode("utf-8")) < 1600 * 1024, "%s size under 1.6MB" % label, round(len(s.encode("utf-8")) / 1024, 1))
     check("<html lang=\"zh-CN\">" in s, "%s html lang kept" % label)
 
 
@@ -230,8 +730,13 @@ def validate_zip(zip_path, expect_name, src):
         expect_name + "/skill.yaml",
         expect_name + "/config.json",
         expect_name + "/assets/report-template.html",
+        expect_name + "/scripts/build_report.py",
+        expect_name + "/scripts/fetch_photo.py",
+        expect_name + "/references/sources.md",
+        expect_name + "/references/placeholder-spec.md",
+        expect_name + "/references/troubleshooting.md",
     ])
-    check(sorted(names) == expected, "zip top-level folder == %s and holds exactly the 4 runtime files" % expect_name, names)
+    check(sorted(names) == expected, "zip top-level folder == %s and holds exactly the 9 runtime files" % expect_name, names)
     check(all("\\" not in n and not n.startswith("/") and ".." not in n.split("/") for n in names), "zip paths use forward slashes and stay inside")
     check(z.testzip() is None, "zip CRCs valid")
     for n in names:
@@ -239,7 +744,7 @@ def validate_zip(zip_path, expect_name, src):
         if rel in src["hashes"]:
             h = hashlib.sha256(z.read(n)).hexdigest()
             check(h == src["hashes"][rel], "zip content matches source: %s" % rel)
-    # unpack as Muse would into ~/workspace/custom-skills/ (temp dir) and validate again
+    # unpack the zip into an arbitrary dir (Muse decides where it installs) and validate again
     sim = tempfile.mkdtemp(prefix="muse_sim_install_")
     z.extractall(sim)
     installed = os.path.join(sim, expect_name)
@@ -255,7 +760,7 @@ def validate_zip(zip_path, expect_name, src):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--name", help="expected skill name (folder name inside custom-skills); defaults to folder basename")
+    ap.add_argument("--name", help="expected skill name (Muse skill folder name); defaults to folder basename")
     ap.add_argument("--zip")
     ap.add_argument("--report", action="append", default=[])
     args = ap.parse_args()

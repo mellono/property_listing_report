@@ -9,14 +9,21 @@
 ```
 property_listing_report/                  # 这是 Muse 识别的技能文件夹名（小写字母 + 下划线）
 ├── skill.yaml                            # Muse 读取的元数据：name / title / description / category / include_in_prompt
-├── SKILL.md                              # 指令正文（无 frontmatter），Muse 命中后按它执行
+├── SKILL.md                              # 指令正文（无 frontmatter），Muse 命中后按它执行；流程与硬规则
 ├── config.json                           # 运行配置：来源数组、CAD、默认语言、收件邮箱（可留空）
-└── assets/
-    ├── report-template.html              # 报告模板：纯 CSS、零 JS、零外部依赖；中英双语 + 顶栏一键切换
-    └── favicon.svg                       # 报告标签页图标源文件（已内联进模板，运行时不需要单独带）
+├── assets/
+│   ├── report-template.html              # 报告模板：纯 CSS、零 JS、零外部依赖；中英双语 + 顶栏一键切换
+│   └── favicon.svg                       # 报告标签页图标源文件（已内联进模板，运行时不需要单独带）
+├── scripts/
+│   ├── build_report.py                   # 模板填充 + 自动校验脚本（仅标准库）：读 JSON 数据（支持成对简写与省略默认值）→ 出 HTML
+│   └── fetch_photo.py                    # 挂牌照片脚本（仅标准库，可用 Pillow/ffmpeg）：下载或读本地截图 → 校验/压缩 ≤1MB → 写入数据 JSON
+└── references/
+    ├── sources.md                        # 来源检索与字段表：HouseSigma / Realtor.ca 的 URL、搜索、字段位置、口径与同构字段表（按需读取）
+    ├── placeholder-spec.md               # 占位符清单、JSON 数据格式、默认免责声明、模板约束（按需读取）
+    └── troubleshooting.md                # 异常速查：来源超时、登录墙、协议门、旧挂牌、主图、脚本报错、退信（按需读取）
 ```
 
-同目录的 `sample-report.html` 是一份脱敏后的完整样例：由一份真实房源报告改写，地址、MLS® 编号与经纪公司已替换（挂牌照片保留画面、裁去了底部经纪公司水印带），价格、面积、日期与核验说明保持真实，内嵌挂牌首图，点右上角「中文 · EN」可切换；安装时不必带它，留作对照即可。
+同目录的 `sample-report.html` 是一份脱敏后的完整样例：由一份真实房源报告改写，地址、MLS® 编号与经纪公司已替换（挂牌照片保留画面、裁去了底部经纪公司水印带），价格、面积、日期与核验说明保持真实，内嵌合格挂牌照片，点右上角「中文 · EN」可切换；安装时不必带它，留作对照即可。
 
 每份报告的 `<head>` 都带自有站点图标：森林绿圆角方块 + 米白屋形标记（`assets/favicon.svg`），以 data URI 内联（SVG 用于浏览器标签页，180px PNG 用于「添加到主屏幕」），离线可显示；在浏览器标签页、书签里都会显示这个图标。
 
@@ -27,18 +34,18 @@ name: property_listing_report
 title: "房源简报 · Property Listing Brief"
 description: "加拿大房产的地址、HouseSigma / Realtor.ca 房源链接或 MLS® 编号……任一意图词时使用：……"
 category: "Work and knowledge"
-include_in_prompt: true
+include_in_prompt: false
 ```
 
 - `name` 必须与文件夹名一致（小写字母、数字、下划线）。
 - `description` 是 Muse 判断「这句话该不该用这个技能」的唯一依据，所以里面写清了房源输入（地址 / 链接 / MLS® 编号）、中英文意图词（report、brief、summary、compare、报告、简报、汇总、对比……）和产出（双语单文件 HTML 简报 + 确认后发邮件）。
-- `include_in_prompt: true`：每次对话都把该技能列在 Muse 的技能清单里，触发最稳；想省上下文可改成 `false`，改由 Muse 的技能检索按 `description` 命中。
+- `include_in_prompt: false`：不把该技能常驻每次对话的技能清单，由 Muse 按 `description` 检索命中（社区手册建议的默认值，省上下文）。若你发现触发不够及时，可改成 `true` 让它每次对话都列在清单里。
 
 ## 报告是什么样
 
 一页读完，以房源为主体，**不做平台对照表**：
 
-1. 顶部：地址、状态与 MLS®、2–3 句摘要、**挂牌首图**（直接取来源页面的首图并内嵌进 HTML，离线可看；真取不到才用线稿占位）
+1. 顶部：地址、状态与 MLS®、2–3 句摘要、**封面照片**（从来源图库挑一张能反映房屋本身的照片——室内实景或建筑外观，跳过航拍/户型图——内嵌进 HTML，离线可看；真取不到才用线稿占位）
 2. 四张核心数字：挂牌价 · 卧室/浴室 · 室内面积 · 每平方英尺
 3. 房源档案：物业类型与产权、建成年份、地税、管理费、车位、挂牌天数、经纪、MLS® 等 8–12 条
 4. 亮点：3–5 条可核验事实
@@ -46,7 +53,7 @@ include_in_prompt: true
 6. 来源与核验：每个来源一张小卡（名称、角色、链接、抓取时间）+ 一句核验结论 + 0–4 条口径差异备注
 7. 注意事项 + 免责声明
 
-**封面照片怎么来**（已写进 SKILL.md 第 4 步第 5 条）：取来源页主图直链（在新标签页验证能独立打开）或直接用浏览器区域截图截取来源页主图区域——两者同等有效；都拿不到再用同一 MLS® 在公开索引站取主图 / `og:image`。选定 1 张横版图压到 ≤ 300KB，以 base64 内嵌（`HERO_IMAGE_URL`），图注写实际来源（如「挂牌首图 · 来源 Realtor.ca / HouseSigma」）。严禁用 AI 图或无关房源照片充当挂牌照片。
+**封面照片怎么来**（已写进 SKILL.md 第 4 步第 5 条与 references/sources.md 第 5 节）：先在图库缩略图里挑第一张能反映房屋本身面貌的照片——客厅/起居室、厨房、卧室等室内实景，或整栋/单元外观；航拍、社区鸟瞰、带地名标注的概览图、地图、户型图、Logo、人物照一律跳过（两站图库的 `_1`、`_2` 常是航拍与户型图，不要盲取第一张）。优先用 Realtor.ca 图库小图（常见 85–170KB、免压缩），其次 HouseSigma；点开合格照片的大图取直链，或直接截取该照片区域，交给 `scripts/fetch_photo.py`：它校验文件头，≤ 1MB 原样内嵌，超过 1MB 用 Pillow 或 ffmpeg 压缩到长边约 1280 / 质量 80、≤ 1MB，转成 data URI 写进数据 JSON（`--inject`，同时把 `HERO_PLACEHOLDER` 置 `false`）；失败不改数据文件。缺 Pillow/ffmpeg 且确实需要压缩时，先试 `python3 -m pip install --user Pillow`（Muse 环境允许则装一次），装不上就换 Realtor.ca 小图或区域截图。报告生成后的目检也包含「首屏照片是不是合格房屋照」，不合格就换图重跑（约 0.2 秒）。图注写实际来源（如「封面照片 · 来源 Realtor.ca」）。严禁用 AI 图、示意图或无关房源照片充当挂牌照片。
 
 **文案基调**（已写进 SKILL.md）：平实、简洁、只陈述事实；不用感叹号，不抖机灵、不调侃、不用比喻和营销词，不替用户下「值不值得买」的结论；缺失就写「未标注 / 未获取」。
 
@@ -62,7 +69,7 @@ include_in_prompt: true
 
 **收件人规则**：优先级为 你本次临时指定（"发到 a@b.com"，可 1–3 个；只对本次生效、不改 config）> `recipient_email` > 都没有时，在报告生成后**只问一次**，可回「先不发」，之后不追问。只有你明确说「设为默认」才写回。
 
-**加第三个来源**：在 `sites` 里追加 `{"name": "...", "domain": "..."}`，再照 SKILL.md 第 1 步 1A/1B 的写法给新站补一小节抽取规则即可；报告模板和流程不用动。
+**加第三个来源**：在 `sites` 里追加 `{"name": "...", "domain": "..."}`，再照 `references/sources.md` 里 HouseSigma / Realtor.ca 的写法给新站补一小节抽取规则即可；报告模板和流程不用动。
 
 ## 触发方式（中英文皆可）
 
@@ -92,22 +99,24 @@ include_in_prompt: true
 **方式 A：在对话里装（推荐，手机也能做）**
 把 `property_listing_report.zip` 作为附件发进 Muse 的一个新对话（或侧边对话），然后说：
 
-> 请把附件里的 zip 安装为 Muse 自定义技能：解压到 `~/workspace/custom-skills/`，最终目录必须是 `~/workspace/custom-skills/property_listing_report/`，里面正好是 `SKILL.md`、`skill.yaml`、`config.json` 和 `assets/report-template.html`（不要直接把文件散放在 `custom-skills/` 根下，也不要改动其他技能）；装好后用 `ls -R ~/workspace/custom-skills/property_listing_report` 列出内容，并告诉我这个技能什么时候会触发。
+> 请把附件里的 zip 安装为 Muse 自定义技能：装到你（Muse）的自定义技能目录，安装位置由你决定，技能文件夹名必须为 `property_listing_report`（与 `skill.yaml` 的 `name` 一致），里面正好是 `SKILL.md`、`skill.yaml`、`config.json`、`assets/`（`report-template.html`）、`scripts/`（`build_report.py`、`fetch_photo.py`）和 `references/`（`sources.md`、`placeholder-spec.md`、`troubleshooting.md`）（不要把文件散放，也不要改动其他技能）；装好后列出该技能文件夹里的内容，并告诉我装在哪里、这个技能什么时候会触发。
 
 Muse 会自己解压、核对 `skill.yaml` 与 `SKILL.md`。装好后新开（或就在这个）对话里直接丢地址/链接/MLS 号试用；也可以追问一句「你现在能看到哪些自定义技能」确认它在清单里。
 
-**方式 B：手动放文件夹（能进云端终端时）**
+**方式 B：手动放文件夹（能进云端终端、且知道 Muse 自定义技能目录在哪时）**
+
+把 zip 解压到 Muse 实际使用的自定义技能目录，保持顶层文件夹名为 `property_listing_report`：
 
 ```bash
-mkdir -p ~/workspace/custom-skills
-unzip property_listing_report.zip -d ~/workspace/custom-skills/
-ls ~/workspace/custom-skills/property_listing_report/
-# 应看到：SKILL.md  skill.yaml  config.json  assets/
+# 把 $SKILLS_DIR 换成 Muse 实际使用的自定义技能目录（位置由 Muse 决定）
+unzip property_listing_report.zip -d "$SKILLS_DIR/"
+ls "$SKILLS_DIR/property_listing_report/"
+# 应看到：SKILL.md  skill.yaml  config.json  assets/  scripts/  references/
 ```
 
-**升级说明**：旧版目录名是 `property-listing-report`（连字符），新版是 `property_listing_report`（下划线，Muse 原生格式）。装完新版后把旧目录删掉即可：`rm -rf ~/workspace/custom-skills/property-listing-report`。不要两个目录同时留着，否则技能清单里会出现两份重复技能。
+**升级说明**：旧版目录名是 `property-listing-report`（连字符），新版是 `property_listing_report`（下划线，Muse 原生格式）。装完新版后把旧目录 `property-listing-report` 删掉即可（它与新版同在 Muse 的自定义技能目录下）。不要两个目录同时留着，否则技能清单里会出现两份重复技能。
 
-**关于其他终端代理**：本包的 `SKILL.md` 没有 YAML frontmatter（Muse 原生格式），文件名用下划线；如果以后要放到 Claude Code 等其他代理用，需要自行加回 `--- name/description ---` frontmatter 并改成连字符名。
+**关于其他终端代理**：本包用的是 **Meta Muse 个人助手原生技能格式**（`skill.yaml` 元数据 + 无 frontmatter 的 `SKILL.md`，文件夹名用下划线）。它与 Meta 官方 `dev.meta.ai` 上 Muse Code（终端编码代理）的 Agent Skills 格式不是同一套：后者是 `SKILL.md` 带 `name` / `description` frontmatter、放在 `.agents/skills/<id>/` 或 `$XDG_CONFIG_HOME/muse/skills`，用 `muse skills validate / install` 管理，**不适用于本包**，不要拿它校验或安装本包。若以后要放到 Claude Code 等其他代理用，需要自行加回 `--- name/description ---` frontmatter 并改成连字符名。
 
 ## 怎么用
 
@@ -117,11 +126,13 @@ ls ~/workspace/custom-skills/property_listing_report/
 
 也可以只丢一个 MLS 号：`整理一下 W12345678，发我邮箱`。想临时换收件人就在同一句里加「发到 zhangsan@example.com」；不想发邮件就不提邮箱，生成后会问一次，回「先不发」即可。
 
-Muse 会：开浏览器查各来源 → 抽同构字段 → 按基准值规则合并成一份房源档案 → 生成 `~/workspace/reports/listing-brief-<地址>-<日期>.html`（中英双语）→ 有收件人时给你看三行确认（收件人 / 主题 / 附件名）→ 你回「发」（`send` / `ok` / `go` 同样有效）才发送。
+Muse 会：开工先给你一行 4 步计划（检索来源 → 合并档案 → 生成校验报告 → 确认发信），每进入一步发一行进度并同步到 Muse 原生任务/计划显示，侧栏与助手状态能实时看到当前步骤，不用对着空页面等；随后并行开各来源查房源（单来源时间盒约 2 分钟、最多 2 次尝试；首次使用若两站都要登录，只发一条合并提示，一次接管把两站依次登完）→ 抽同构字段 → 按基准值规则合并成一份房源档案 → 把数据写成 JSON（成对简写、可省略有默认值的项），有图时用 `scripts/fetch_photo.py --inject` 内嵌合格封面照，再用 `scripts/build_report.py` 填充模板并自动校验 → 输出 `~/workspace/property_listing_reports/listing-brief-<地址>-<日期>.html`（中英双语）→ 打开看一次首屏与语言切换（环境打不开本地文件则跳过，以脚本校验与文件预览为准）→ 有收件人时给你看三行确认（收件人 / 主题 / 附件名）→ 你回「发」（`send` / `ok` / `go` 同样有效）才发送。
 
-**手机上**：全程不需要电脑。要登录时按提示点「打开浏览器」→「控制浏览器」自己登一次，登好回「好了」（`ok` / `go` 也行）；报告在 App 的「资料库」或邮件附件里点开即可。退出 App 任务仍在云端继续。
+**生成与自检**：两个脚本都在 `scripts/` 下，只依赖 Python 3 标准库（`fetch_photo.py` 可选调用本机 Pillow 或 ffmpeg 压缩 > 1MB 的大图；都没有时按 SKILL.md 先试装 Pillow 或换小图）；`build_report.py` 按自身位置读取上级 `assets/report-template.html`，不依赖安装路径。运行时在技能目录下执行命令（`cd "<技能目录>" && python3 scripts/build_report.py …`），因为 Muse 执行 shell 时的当前目录不保证是技能目录。`build_report.py` 负责展开 REPEAT、按 `optional` 删留 OPTIONAL、替换占位符，并检查：占位符与标记无残留、双语字段成对非空、条数上下限、禁用词、首图必须内嵌（外链判失败）、内嵌照片格式与体积（≤ 1MB）、图注与照片状态一致、徽章来源数与来源卡数量一致、无脚本无外链、HTML ≤ 1.6MB、favicon / 语言开关 / 打印规则在位。`WARN:` 提示 `_ZH`/`_EN` 金额 token 不一致或出现「对比」等，供核对，不阻止写入。校验不过就逐条报 `FAIL:`、不写文件，改数据重跑即可；脚本本身报错或环境没有 `python3` 时，SKILL.md 要求退回按 `references/placeholder-spec.md` 手工填充。
 
-## 来源适配要点（已写入 SKILL.md）
+**手机上**：全程不需要电脑。任务进行时侧栏/助手状态会实时显示当前步骤与一行进度（如「1/4 正在检索 Realtor.ca 与 HouseSigma」）；要登录时按提示点「打开浏览器」→「控制浏览器」自己登一次，登好回「好了」（`ok` / `go` 也行）；报告在 App 的「资料库」或邮件附件里点开即可。退出 App 任务仍在云端继续。
+
+## 来源适配要点（已写入 `references/sources.md`）
 
 - **HouseSigma**：详情页 URL 形如 `housesigma.com/on/<城市>-real-estate/<地址>/home/<id>/`；可读 Key facts（Tax、Maintenance、Size 区间、Listing #、Days on Market、Property Days on Market）、Listing History、Assessment History、SigmaEstimate。历史记录标 `(Agreement required)` 属协议门（登录后仍打码）→ 记「需同意协议，未获取」，不代点同意；`SigmaEstimate` 常为 `Insufficient data` → 写「数据不足」；面积为**区间**，不取中点、不硬算单价。
 - **Realtor.ca**：详情页 URL 形如 `realtor.ca/real-estate/<数字ID>/<地址>`；可读 MLS®、Sqft、Title、Annual Property Taxes（常不带年份）、Maintenance Fees（精确到分）及包含项、Time on REALTOR.ca；无平台估值。
@@ -130,14 +141,15 @@ Muse 会：开浏览器查各来源 → 抽同构字段 → 按基准值规则�
 
 ## 登录墙怎么办（手机端为主，电脑端可选）
 
-**手机 App 里（默认）**：Muse 的云浏览器在对话里（iOS / Android / muse.ai 网页 / Mac / WhatsApp 相同）。撞到登录墙它会停下给三行提示 → 你点「打开浏览器」→「控制浏览器」，自己在窗口里登录（验证码也在窗口里过，密码模型看不到）→ 回「好了」。登录态留在云端虚拟机，同一任务后续页面直接可读。想以后省事可在「设置 → 安全凭证存储」里自己保存；不登也能出报告，登录项写「未获取」。
+**手机 App 里（默认）**：Muse 的云浏览器在对话里（iOS / Android / muse.ai 网页 / Mac / WhatsApp 相同）。撞到登录墙它会停下给三行提示 → 你点「打开浏览器」→「控制浏览器」，自己在窗口里登录（验证码也在窗口里过，密码模型看不到）→ 回「好了」。**首次使用两站都要登录时，不会分别催你**：Muse 先把两站都读完，只发一条合并提示（如「这几页要登录才能看全：HouseSigma、Realtor.ca」），你在同一个窗口里把需要登录的站依次登完，回一句「好了」，它再一并重读；任意时刻最多只有一条待你处理的登录提示。登录态留在云端虚拟机，同一任务后续页面直接可读、同一浏览器会话里下次通常不用重登。想以后省事可在「设置 → 安全凭证存储」里自己保存；不登也能出报告，登录项写「未获取」。
 
 **电脑上（可选）**：装「Muse from Meta」Chrome 扩展、在本机登好这些来源、从 Chrome 侧栏发任务；Muse 在专属标签组里沿用登录态，点页面或按 Esc 即可接管。只有你明确说「用我本机的 Chrome」时才走这条路。
 
 ## 注意事项
 
-- **邮件确认是硬门槛**：未确认不发送；手机上同意词为「发 / 好 / ok / go / send / yes」等。
+- **邮件确认是硬门槛**：未确认不发送；手机上同意词为「发 / 好 / ok / go / send / yes」等。发送时若 Muse 自己弹出授权提示，按界面点「允许」即可，技能会提示你这一步。
+- **进度可见**：Muse 每进入一步会先发一行进度并同步原生任务/计划；若侧栏或助手状态一段时间没更新，直接问 Muse 现在做到哪一步即可。
 - **邮箱不强制**：`recipient_email` 空、用户也不给 → 问一次后只交付报告。
 - **双语一致性**：改模板别删 `t-zh` / `t-en` 成对包裹，别把 CSS 开关换成 JS；增删文案字段要同时增删 `_ZH` 与 `_EN` 占位符。
 - **数据真实**：缺失写「未标注 / 未获取」，不猜测补全；SigmaEstimate 标注为 AI 估算；不构成估值、投资、法律或税务建议。
-- **定制**：改配色/版式只动 `assets/report-template.html` 的 CSS；增删字段改 SKILL.md 第 2、3 步与模板对应区块；改触发场景改 `skill.yaml` 的 `description`。
+- **定制**：改配色/版式只动 `assets/report-template.html` 的 CSS；增删字段改 SKILL.md 第 2、3 步、模板对应区块与 `references/placeholder-spec.md`；改触发场景改 `skill.yaml` 的 `description`。改了模板或占位符后跑一次 `python3 tools/validate_skill.py property_listing_report --zip property_listing_report.zip --report sample-report.html` 复检。
