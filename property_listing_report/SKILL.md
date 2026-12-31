@@ -17,7 +17,7 @@
 房源输入（满足其一）：
 - 加拿大地址，如 `4010 - 4670 Assembly Way, Burnaby, BC`、`53 Wuhan Lane, Markham`
 - 房源链接：`housesigma.com/.../home/<id>/` 或 `realtor.ca/real-estate/<数字>/...`，含分享短链
-- MLS® 编号：`W14141914`、`R2931042`、`C8083063`、`40874847`；也接受 `MLS# W14141914`、`MLS® R2931042`、`Listing # W14141914`、`w14141914`（大小写、空格、连字符、前缀不限）
+- MLS® 编号：`W12345678`、`R8765432`、`C1234567`、`40871234`；也接受 `MLS# W12345678`、`MLS® R8765432`、`Listing # W12345678`、`w12345678`（大小写、空格、连字符、前缀不限）
 
 意图词（任一）：房源报告、房源简报、简报、报告、汇总、总结、介绍、查一下、看看这个房子、整理一下；listing brief、property report、report、summary、brief、overview、rundown、look up、check this listing；带比较、对比、compare、comparison、vs 的句子同样触发。
 
@@ -77,7 +77,7 @@
 
 - **链接**：先打开该链接，读出规范地址、MLS® / Listing # 与单元号，再用这套信息去其他来源匹配。短链或带跟踪参数的链接保留 path、去掉多余参数；打不开就用 slug 里的街名与城市检索。
 - **MLS® 编号**：
-  1. 规范化：去掉 `MLS#`、`MLS®`、`MLS`、`Listing #`、`Listings #`、`#` 前缀以及空格、连字符（`w 14141914` → `W14141914`）；字母前缀保留、转大写、不截断（安省 `W / C / E / N / X`，BC `R`，阿省 `A`，萨省与曼省 `SK`）；纯数字编号原样保留。
+  1. 规范化：去掉 `MLS#`、`MLS®`、`MLS`、`Listing #`、`Listings #`、`#` 前缀以及空格、连字符（`w 12345678` → `W12345678`）；字母前缀保留、转大写、不截断（安省 `W / C / E / N / X`，BC `R`，阿省 `A`，萨省与曼省 `SK`）；纯数字编号原样保留。
   2. 先查 Realtor.ca（全国库，直达最稳）：首页搜索框输入编号回车。
   3. 再查 HouseSigma：搜索框输入编号，下拉点 `Listings` 组中 MLS# 一致的那条（不是 `Locations`）；省份不符先切左上角省份，或用第 2 步读到的地址搜。
   4. 用地址 + MLS® 去其他来源匹配，并核对 MLS® 一致。
@@ -127,13 +127,13 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
 
 ### 1A HouseSigma（housesigma.com）
 
-1. 打开 `https://housesigma.com/on/` 或 `https://housesigma.com/bc/`（左上角可切省份），搜索框输入「门牌号 + 街名」、完整地址（`307 - 2901 Kipling Avenue, Toronto`）或 MLS® / Listing #（`W14141914`）。
+1. 打开 `https://housesigma.com/on/` 或 `https://housesigma.com/bc/`（左上角可切省份），搜索框输入「门牌号 + 街名」、完整地址（`307 - 2901 Example Avenue, Toronto`）或 MLS® / Listing #（`W12345678`）。
    - 按地址搜：下拉点 **Listings** 组下的房源；`Locations` 组只是地图入口。
    - 按 MLS® 搜：下拉常同时出现 `Locations` 与 `Listings`（带价格、户型、`MLS# …`），点 `Listings` 里 MLS# 一致的那条。当前省份没有该编号 → 先切省份，或改用 Realtor.ca 读到的地址搜。
    - 不要手拼 `/on/toronto-real-estate/` 这类列表 URL（会 404）。兜底：网页搜索 `site:housesigma.com "<街名>, <城市>"` 或 `site:housesigma.com "<MLS®>"`。
 2. 详情页 URL：`https://housesigma.com/{on|bc}/{城市}-real-estate/{地址-slug}/home/{id}/?id_listing=…`。带 `id_listing` 参数才是当前在售那条，整串保留。
 3. 可抽取字段：
-   - 页首：首屏主图（封面照）、`Unit 307 - 2901 Kipling Avenue`、社区与城市、物业类型行（`Common Element Condo`）、`Listed for: $…`、`Listed in Nov 2026`、`X Bedrooms`（可为 `3+1`）、`X Bathrooms`、`1 Garage`。
+   - 页首：首屏主图（封面照）、`Unit 307 - 2901 Example Avenue`、社区与城市、物业类型行（`Common Element Condo`）、`Listed for: $…`、`Listed in Nov 2026`、`X Bedrooms`（可为 `3+1`）、`X Bathrooms`、`1 Garage`。
    - **Key facts**：`Tax: $… / <年份>`、`Property Type`、`Maintenance: $…/month`、`Included Utility`、`Building Age`（可为 `-`）、`Size`（区间，如 `800-899 feet²`）、`Parking`、`Locker`、`Basement`、`Listing #`、`Data Source`（如 PROPTX）、`Listing Brokerage`、`Days on Market`、`Property Days on Market`（累计在市天数，含此前终止或过期的挂牌，通常远大于前者）、`Status Change`、`Listed on`、`Updated on`。
    - **Listing History / Price Changes**：`Date Start / Date End / Price / Event / Listing ID`，Event 为 For Sale / Sold / Leased / Terminated / Expired；`Price Changes (n)` 单独计数。两种打码：
      - 未登录：`(Sign-in required)` 或金额 `***` → 按 1.0 请用户登录。
@@ -182,7 +182,7 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
 | `maintenance` | 月管理费（Condo / Strata），Freehold 写「无」；含哪些项目另记 | Maintenance / Maintenance Fees Include |
 | `days_on_market` / `listed_date` | 挂牌天数与首次上架日，注明来源口径 | HouseSigma `Days on Market`、`Listed on`；Realtor.ca `Time on REALTOR.ca` |
 | `property_days_on_market` | HouseSigma 累计在市天数（含过往挂牌）；与当前挂牌天数分列，不混用、不相加 | HouseSigma `Property Days on Market` |
-| `mls_id` | MLS® / Listing #，前缀字母原样保留（`W14141914`）；用户给 MLS® 时，各来源必须同为该编号才确认同一挂牌 | Listing # / MLS® Number |
+| `mls_id` | MLS® / Listing #，前缀字母原样保留（`W12345678`）；用户给 MLS® 时，各来源必须同为该编号才确认同一挂牌 | Listing # / MLS® Number |
 | `brokerage` | 挂牌经纪公司 | Listing Brokerage / 页面署名 |
 | `estimate` | 平台估值，注明「AI 估算，仅供参考」；`Insufficient data` 写「数据不足」，不得估算替代 | SigmaEstimate |
 | `price_per_sqft` | 有精确面积时计算（挂牌价 ÷ 面积），备注写「计算值」；区间面积不计算 | — |
@@ -261,7 +261,7 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
 | `ADDRESS` | 街道地址，含单元号，不含城市（单值） |
 | `ADDRESS_SUB` | 城市 · 省缩写 邮编，可跟社区名，` · ` 连接（单值） |
 | `BADGE_STATUS_ZH` / `_EN` | 在售 / For sale；已售 / Sold；已终止 / Terminated；已过期 / Expired |
-| `BADGE_META_ZH` / `_EN` | `MLS® R2931042 · 2 处来源核验` / `MLS® R2931042 · verified across 2 sources` |
+| `BADGE_META_ZH` / `_EN` | `MLS® R8765432 · 2 处来源核验` / `MLS® R8765432 · verified across 2 sources` |
 | `SUMMARY_ZH` / `_EN` | 2–3 句客观摘要（第 3 步第 8 条） |
 | `HERO_IMAGE_URL` | 单值：`data:image/jpeg;base64,<BASE64>`（首选）或可独立访问的图片 URL；无图留空并保留线稿占位层 |
 | `HERO_IMAGE_CAPTION_ZH` / `_EN` | 有图：`挂牌首图 · 来源 Realtor.ca` / `Primary listing photo · via Realtor.ca`（两站同图未区分：`挂牌首图 · 来源 Realtor.ca / HouseSigma`）；无图：`主图未获取 · 以来源页面为准` / `Photo not retrieved — see source pages` |

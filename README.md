@@ -68,15 +68,15 @@ include_in_prompt: true
 
 **房源输入**（三选一）+ **意图词**（任一）：
 
-- 输入：一个加拿大地址；或 HouseSigma / Realtor.ca 房源链接（`housesigma.com/.../home/<id>/`、`realtor.ca/real-estate/<数字>/...`）；或一个 **MLS® 编号**（`W14141914`、`R2931042`、`MLS# W14141914`、`Listing # W14141914`，大小写不限）
+- 输入：一个加拿大地址；或 HouseSigma / Realtor.ca 房源链接（`housesigma.com/.../home/<id>/`、`realtor.ca/real-estate/<数字>/...`）；或一个 **MLS® 编号**（`W12345678`、`R8765432`、`MLS# W12345678`、`Listing # W12345678`，大小写不限）
 - 意图词：房源简报、简报、报告、汇总、总结、介绍、查一下、看看这个房子；比较、对比（同样触发，但产出不是对照表）；listing brief、property report、report、summary、brief、overview、look up；英文 `compare` 也触发
 - 只给一个 MLS® 编号不写意图词也能触发（编号已唯一指代一套挂牌）
 
 例子：
 
 > 帮我查 **4010 - 4670 Assembly Way, Burnaby, BC**，做一份房源简报
-> **W14141914** 帮我整理一下，发我邮箱
-> Compare HouseSigma and Realtor.ca for **MLS# R2931042** — send me the brief
+> **W12345678** 帮我整理一下，发我邮箱
+> Compare HouseSigma and Realtor.ca for **MLS# R8765432** — send me the brief
 > https://www.realtor.ca/real-estate/27483917/... report pls
 
 只给地址、完全没提报告意图（比如只问邮编）不会启动流程，正常回答，最多问一句要不要做简报。
@@ -115,7 +115,7 @@ ls ~/workspace/custom-skills/property_listing_report/
 
 > 帮我查 **4010 - 4670 Assembly Way, Burnaby, BC V5H 0H3**，做一份房源简报，发到 zhangsan@example.com。
 
-也可以只丢一个 MLS 号：`整理一下 W14141914，发我邮箱`。想临时换收件人就在同一句里加「发到 zhangsan@example.com」；不想发邮件就不提邮箱，生成后会问一次，回「先不发」即可。
+也可以只丢一个 MLS 号：`整理一下 W12345678，发我邮箱`。想临时换收件人就在同一句里加「发到 zhangsan@example.com」；不想发邮件就不提邮箱，生成后会问一次，回「先不发」即可。
 
 Muse 会：开浏览器查各来源 → 抽同构字段 → 按基准值规则合并成一份房源档案 → 生成 `~/workspace/reports/listing-brief-<地址>-<日期>.html`（中英双语）→ 有收件人时给你看三行确认（收件人 / 主题 / 附件名）→ 你回「发」（`send` / `ok` / `go` 同样有效）才发送。
 
