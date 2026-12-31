@@ -188,7 +188,7 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
 | `price_per_sqft` | 有精确面积时计算（挂牌价 ÷ 面积），备注写「计算值」；区间面积不计算 | — |
 | `price_history[]` | 上架 / 调价 / 成交：日期、事件、价格、来源；需登录的记「未获取（需登录）」；`(Agreement required)` 记「需同意协议，未获取」 | Listing History / Price and Sale History |
 | `features` | 2–4 条页面明确写出的配置（车位、空调、壁炉、Basement、翻新等），不带形容词 | Details / Features / Key facts |
-| `cover_photo` | 来源页挂牌首图（横版）；记录来源站名与图片直链或截取文件；两站同图取更清晰的一张 | HouseSigma 首屏大图 / Realtor.ca 图片网格第一张 |
+| `cover_photo` | 来源页挂牌首图（横版）；记录来源站名与图片直链或截取文件；多来源同图取更清晰的一张 | HouseSigma 首屏大图 / Realtor.ca 图片网格第一张 |
 
 **数据纪律**：页面没写记 `null`，不猜、不补、不引用站外数据；所有数字能回溯到来源页面。Realtor.ca 是 MLS® 官方口径，HouseSigma 是聚合口径；不一致时按第 3 步取基准值并记录差异。
 
@@ -202,7 +202,7 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
    - 官方 MLS® 口径（Realtor.ca）优于聚合来源；
    - 仍并列时取多数来源一致的值；只有一个来源时直接用。
 2. **记差异**：被舍弃的其他值、口径不同（取整与精确到分、年份不同、区间与精确值、包含项范围不同）写成「来源与核验」的 1–4 条备注，每条一句：差在哪、差多少、取了哪个。不在主体里讨论，也不省略；只陈述差异，不评判谁更准。
-3. **合并历史记录**：同一事件多个来源都有 → 合并为一行，来源列写多个来源名（` · ` 连接）；只有部分来源有的照常列。时间倒序。封面照片：两站同一张取更清晰的一张、图注写两站名；不同则取在售基准挂牌的首图。
+3. **合并历史记录**：同一事件多个来源都有 → 合并为一行，来源列写多个来源名（` · ` 连接）；只有部分来源有的照常列。时间倒序。封面照片：多个来源同一张取更清晰的一张、图注写各来源名；不同则取在售基准挂牌的首图。
 4. **缺失**：所有来源都没有的字段不写，或写「未标注」；部分来源有的正常展示，重要字段可在核验备注说明来源。
 5. **核心数字**（4 个）：
    - 挂牌价（基准值，首次标加元；备注一句口径或状态）
@@ -232,7 +232,7 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
    - **截主图**（与取直链同等有效；直链打不开、SPA 背景图、防盗链、右键被拦时直接用）：滚到主图完整可见，用浏览器工具的**区域截图**只截主图区域（不含站内导航、按钮、缩略图），存为 JPEG / PNG。截到的是页面真实显示的照片，可直接内嵌。
    - **公开索引站兜底**（前两条都拿不到）：用同一 MLS® 在公开索引站（如 condos.ca、summitly.ca）找同一挂牌页面，取主图或 `og:image`；必须核对同一 MLS®、同一套房，不得用近似房源或样板间图顶替。
    - **处理并内嵌**：缩成横版 JPEG（长边约 1280px、质量约 80、单图 ≤ 300KB；原图已达标可直接用），转成 `data:image/jpeg;base64,…` 填入 `HERO_IMAGE_URL`（模板把它放在 CSS `url('…')` 里，base64 不能有换行或单引号）。整个 HTML 控制在约 600KB 以内。
-   - **有照片时**：整块删除 `<!-- OPTIONAL:HERO_PLACEHOLDER -->…<!-- /OPTIONAL:HERO_PLACEHOLDER -->`（线稿占位层，不删会盖住照片）；图注写实际来源：`挂牌首图 · 来源 Realtor.ca` / `Primary listing photo · via Realtor.ca`（两站同图未区分时写 `挂牌首图 · 来源 Realtor.ca / HouseSigma` / `Primary listing photo · via Realtor.ca / HouseSigma`）。
+   - **有照片时**：整块删除 `<!-- OPTIONAL:HERO_PLACEHOLDER -->…<!-- /OPTIONAL:HERO_PLACEHOLDER -->`（线稿占位层，不删会盖住照片）；图注写实际来源：`挂牌首图 · 来源 Realtor.ca` / `Primary listing photo · via Realtor.ca`（多来源同图未区分时写 `挂牌首图 · 来源 Realtor.ca / HouseSigma` / `Primary listing photo · via Realtor.ca / HouseSigma`）。
    - **确实无图时**：`HERO_IMAGE_URL` 留空，保留线稿占位层（只删标记行），图注写 `主图未获取 · 以来源页面为准` / `Photo not retrieved — see source pages`，并在注意事项写明原因（页面未加载 / 防盗链 / 未登录）。
    - **禁止**用 AI 生成图、示意图或无关房源的照片充当挂牌照片。
 6. 区块增删：
@@ -264,7 +264,7 @@ HouseSigma 的成交与挂牌历史、Realtor.ca 的部分资料需登录后才�
 | `BADGE_META_ZH` / `_EN` | `MLS® R8765432 · 2 处来源核验` / `MLS® R8765432 · verified across 2 sources` |
 | `SUMMARY_ZH` / `_EN` | 2–3 句客观摘要（第 3 步第 8 条） |
 | `HERO_IMAGE_URL` | 单值：`data:image/jpeg;base64,<BASE64>`（首选）或可独立访问的图片 URL；无图留空并保留线稿占位层 |
-| `HERO_IMAGE_CAPTION_ZH` / `_EN` | 有图：`挂牌首图 · 来源 Realtor.ca` / `Primary listing photo · via Realtor.ca`（两站同图未区分：`挂牌首图 · 来源 Realtor.ca / HouseSigma`）；无图：`主图未获取 · 以来源页面为准` / `Photo not retrieved — see source pages` |
+| `HERO_IMAGE_CAPTION_ZH` / `_EN` | 有图：`挂牌首图 · 来源 Realtor.ca` / `Primary listing photo · via Realtor.ca`（多来源同图未区分：`挂牌首图 · 来源 Realtor.ca / HouseSigma`）；无图：`主图未获取 · 以来源页面为准` / `Photo not retrieved — see source pages` |
 | `STAT_1_LABEL_ZH` / `_EN`、`STAT_2_LABEL_ZH` / `_EN`、`STAT_3_LABEL_ZH` / `_EN`、`STAT_4_LABEL_ZH` / `_EN` | 依次：挂牌价 / Asking price；卧室 / 浴室 / Beds / baths；室内面积 / Interior area；每平方英尺 / Price per sqft |
 | `STAT_1_VALUE`、`STAT_3_VALUE`、`STAT_4_VALUE` | 单值：`$899,900`、`887 sqft`、`$1,014`；区间面积无法算单价写 `—` |
 | `STAT_2_VALUE_ZH` / `_EN` | `2 卧 / 2 卫` / `2 bed / 2 bath` |
@@ -351,7 +351,7 @@ Reply "send" (or "ok" / "go") and it goes out. Tell me if you want a different r
 - 未经确认不得发送，不绕过确认、不自动点「允许」。
 - 发前记下发送时刻与收件地址。发送工具受理后即查一次收件箱有无退信（发件人 PostMaster 或 Mailer-Daemon，标题含「退信」、undelivered、Mail delivery failed）。
 - 发送时刻与收件地址只作本次比对的临时记录，不写入 `config.json`、报告、文件或长期记忆；提醒复查完成或确认不再需要后立即丢弃，未设提醒则本次回复结束即丢弃，不留存备用。
-- 只认匹配本次发送的退信，须同时满足：到达时间晚于发送时刻；退信正文的收件地址是本次收件人；能对上本次邮件（主题、正文、附件名或邮件 ID 任一相符）。发送前已在收件箱的旧退信、发给其他地址或对不上本次内容的退信一律忽略，不作依据。
+- 只认匹配本次发送的退信，须同时满足：到达时间晚于发送时刻（统一按 UTC 比较）；退信正文里的收件地址是本次收件人之一；能与本次邮件对上（退信正文所引的原邮件主题、原邮件正文、附件名或邮件 ID 任一相符）。发送前已在收件箱的旧退信、发给其他地址或对不上本次内容的退信一律忽略，不作依据。
 - 无匹配退信：立刻回报「邮件已发出」，附邮件 ID 与时间。
 - 有匹配退信：按未送达回报，写明退信原因（如收件地址不存在），保留文件、给路径，请用户核对地址，不称已发出。
 - 已回报发出的邮件，用 Muse 的提醒功能设一个约 2 分钟后的单次提醒复查退信，按同一标准只看发送时刻之后新增的匹配退信：查到就补报退信与确切原因，说明此前那封邮件未送达、文件仍在并给路径；没有匹配退信只回一句「未收到退信，邮件应已送达」。环境不支持设提醒时，改为下次对话时先按同一标准查收件箱、有匹配退信就补报。
@@ -382,7 +382,7 @@ Reply "send" (or "ok" / "go") and it goes out. Tell me if you want a different r
 | 单元号缺失 | 先问单元号；只用 `site:` 精确匹配；找不到如实说明 |
 | 验证码 / 登录墙 / 区域限制 | 按 1.0 请用户接管；重试 ≤ 2 次仍失败 → 标「需人工查看」，不绕过 |
 | 拿不到挂牌主图 | 按第 4 步第 5 条：取直链 → 截主图 → 同 MLS® 公开索引站兜底；都失败才用线稿占位并写原因；禁用 AI 图或近似房源图 |
-| 两站主图不是同一张 | 取在售基准挂牌（优先 Realtor.ca）首图，图注写清来源 |
+| 多来源主图不是同一张 | 取在售基准挂牌（优先 Realtor.ca）首图，图注写清来源 |
 | 只有 1 个来源成功 | 照常出完整简报，核验摘要写「仅 1 处来源，未做交叉核验」 |
 | 全部来源失败 | 说明各来源原因，不出报告、不编数据；可建议用户给链接或稍后重试 |
 | 收到退信（PostMaster / 退信 / undelivered） | 先按第 5 步标准确认是本次发送的退信；匹配才回报退信与确切原因（如收件地址不存在），改口为未送达，给文件路径并请用户核对地址；不匹配则忽略。用户同意重发再发 |
