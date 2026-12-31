@@ -1,0 +1,8 @@
+# Local-only artifacts (kept out of the repository, shipped as release assets or used for testing only)
+/property_listing_report.zip
+/listing-brief-307-2901-kipling-ave-toronto-20261231.html
+
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

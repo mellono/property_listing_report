@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%20role%3D%22img%22%20aria-label%3D%22Listing%20Brief%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%232e5b47%22%2F%3E%3Cpath%20fill%3D%22%23faf8f4%22%20d%3D%22M32%2011.5%2056.5%2032.5h-5.5V50a3%203%200%200%201-3%203H36.5V37.5h-9V53H16a3%203%200%200%201-3-3V32.5H7.5Z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="apple-touch-icon" href="data:image/png;base64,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IsQBIsQBIrN8aGBnQ233V73kDcnxU6+tL2sCpomjsfa/9V+QN5TcX2iSOPC2AiLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASLEASJFV/ZxjjsJPKDwC6hoHF68cKE59Z36mhSkaBydfUcJPNCh7Auo6D7HqXMD3wxeJrgjAxcvnDl/jhSk9A7p+5/8neCOfPDvf5CylI7jw//8s/5gC8Ft2tOq6KX/XFQYZTe8u639aBeB29p6uqq2byPFqRDH+UsXn92yfuvHHwyNjBDc1NDI8O8+fv/ZLZWq7Kups4Kx0+n866ef7GysfTA7LzMlLSslLSZyEsF3+gfONncdauk+vKup/tTAWVKJX2bZQgK4ERw+BxHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiABHiANG3AAAA///wJGUtAAAABklEQVQDAC2cV13wE7vDAAAAAElFTkSuQmCC">
+<style>
+  :root{
+    --paper:#faf8f4; --card:#ffffff; --ink:#1b1a17; --ink-2:#4a463f; --muted:#7b746a;
+    --line:#e7e1d7; --line-2:#f0ece5; --accent:#2e5b47; --accent-soft:#eaf1ec;
+    --amber:#8a5a12; --amber-soft:#fbf3e4;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Songti SC","Noto Serif CJK SC",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  .wrap{max-width:980px;margin:0 auto;padding:0 28px}
+  a{color:var(--accent)}
+
+  /* language switch: pure CSS, only the hidden language gets display overridden */
+  #langswitch{position:absolute;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none}
+  #langswitch:not(:checked) ~ .sheet .t-en{display:none}
+  #langswitch:checked ~ .sheet .t-zh{display:none}
+
+  /* top bar */
+  .topbar{border-bottom:1px solid var(--line);background:rgba(250,248,244,.86)}
+  .topbar-in{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0}
+  .brand{font-size:11.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--ink)}
+  .brand i{display:inline-block;width:6px;height:6px;border-radius:1px;background:var(--accent);transform:rotate(45deg);margin-right:10px;vertical-align:1px}
+  .topbar-r{display:flex;align-items:center;gap:14px}
+  .stamp{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .lang-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--ink);border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--ink);cursor:pointer;user-select:none;white-space:nowrap;line-height:1.2;transition:background .15s,color .15s}
+  .lang-btn:hover{background:var(--ink);color:var(--paper)}
+  .lang-btn svg{width:13px;height:13px;flex:none}
+
+  /* hero */
+  .hero{display:grid;grid-template-columns:1.22fr .78fr;gap:44px;align-items:center;padding:52px 0 40px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;line-height:1.3;letter-spacing:.01em}
+  .badge--status{background:var(--accent-soft);color:var(--accent)}
+  .badge--meta{border:1px solid var(--line);color:var(--muted);font-weight:500;background:var(--card)}
+  h1{font-family:var(--serif);font-weight:500;font-size:clamp(30px,3.9vw,42px);line-height:1.12;letter-spacing:-.01em;margin:20px 0 10px;color:var(--ink)}
+  .sub{margin:0;font-size:14.5px;letter-spacing:.015em;color:var(--ink-2)}
+  .lede{margin:24px 0 0;padding-left:18px;border-left:2px solid var(--accent);font-size:16.5px;line-height:1.68;color:var(--ink-2);max-width:58ch}
+  .hero-fig{margin:0}
+  .fig-frame{position:relative;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background-color:#ece7dd;background-size:cover;background-position:center;box-shadow:0 14px 34px rgba(27,26,23,.10),0 2px 6px rgba(27,26,23,.05)}
+  .fig-ph{position:absolute;inset:0;display:grid;place-items:center;color:#b4a992}
+  .fig-ph svg{width:58%;height:auto;opacity:.9}
+  figcaption{margin-top:11px;font-size:11.5px;line-height:1.5;color:var(--muted)}
+
+  /* key stats */
+  .stats{margin-top:6px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .stat{padding:22px 24px 20px}
+  .stat + .stat{border-left:1px solid var(--line-2)}
+  .stat .k{display:block;font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+  .stat .v{display:block;font-family:var(--serif);font-size:clamp(21px,2.5vw,30px);line-height:1.16;margin:10px 0 6px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .stat .n{display:block;font-size:12px;line-height:1.5;color:var(--muted)}
+
+  /* sections */
+  .block{margin-top:46px}
+  .block h2{display:flex;align-items:center;gap:14px;margin:0 0 18px;font-size:11.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--ink)}
+  .block h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  .eyebrow{margin:26px 0 12px;font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
+
+  /* facts */
+  .facts{display:grid;grid-template-columns:repeat(2,1fr);column-gap:52px;margin:0}
+  .fact{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line-2)}
+  .fact dt{margin:0;font-size:13px;color:var(--muted);line-height:1.55}
+  .fact dd{margin:0;font-size:14.5px;font-weight:600;color:var(--ink);line-height:1.55;letter-spacing:.005em}
+
+  /* highlights */
+  .high{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:80ch}
+  .high li{position:relative;padding-left:24px;font-size:15.5px;line-height:1.66;color:var(--ink-2)}
+  .high li::before{content:"";position:absolute;left:3px;top:.64em;width:6px;height:6px;background:var(--accent);border-radius:1px;transform:rotate(45deg)}
+
+  /* history + valuation */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.hist{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
+  table.hist th{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 14px 10px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.hist td{font-size:14px;padding:13px 14px 13px 0;border-bottom:1px solid var(--line-2);vertical-align:top;line-height:1.55;color:var(--ink-2)}
+  table.hist td:first-child{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;width:118px}
+  table.hist td.price{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.hist td.src{color:var(--ink-2);white-space:nowrap}
+  .valu{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+  .vcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .vsrc{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .vval{display:block;font-family:var(--serif);font-size:24px;line-height:1.2;margin:7px 0 5px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .vnote{display:block;font-size:12px;line-height:1.55;color:var(--muted)}
+
+  /* sources & verification */
+  .sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:18px}
+  .sources .src{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .src-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .src-name{font-size:15px;font-weight:700;color:var(--ink)}
+  .src-time{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .src-role{display:block;font-size:13px;line-height:1.55;color:var(--ink-2);margin:6px 0 11px}
+  .src-url{display:block;font-size:11.5px;line-height:1.5;color:var(--accent);text-decoration:none;word-break:break-all;border-bottom:1px solid rgba(46,91,71,.28);padding-bottom:1px}
+  .src-url:hover{border-bottom-color:var(--accent)}
+  .verify{margin:0;font-size:14.5px;line-height:1.7;color:var(--ink-2);max-width:82ch}
+  .notes{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:9px;max-width:82ch}
+  .notes li{position:relative;padding-left:17px;font-size:13.5px;line-height:1.66;color:var(--ink-2)}
+  .notes li::before{content:"";position:absolute;left:1px;top:.60em;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+  .notes--plain{margin-top:0}
+  .notes--plain li::before{top:.72em;left:0;width:8px;height:1px;border-radius:0;background:var(--muted)}
+  .notes--plain li{color:var(--muted);font-size:13px}
+
+  /* footer */
+  .foot{margin-top:50px;padding:22px 0 44px;border-top:1px solid var(--line)}
+  .dis{margin:0;font-size:12px;line-height:1.72;color:var(--muted);max-width:86ch}
+
+  @media (max-width:860px){
+    .wrap{padding:0 20px}
+    .hero{grid-template-columns:1fr;gap:26px;padding:30px 0 28px}
+    .fig-frame{aspect-ratio:16/9;border-radius:14px}
+    .lede{font-size:15.5px;margin-top:20px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .stat{padding:18px 18px 16px}
+    .stat + .stat{border-left:0}
+    .stat:nth-child(even){border-left:1px solid var(--line-2)}
+    .stat:nth-child(n+3){border-top:1px solid var(--line-2)}
+    .facts{grid-template-columns:1fr;column-gap:0}
+    .block{margin-top:36px}
+  }
+  @media (max-width:520px){
+    .fact{grid-template-columns:104px 1fr;gap:12px}
+    .stamp{display:none}
+    h1{font-size:30px}
+    .stat .v{font-size:21px}
+  }
+  @media print{
+    body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .topbar{background:#fff}
+    #langswitch,.lang-btn{display:none !important}
+    .hero{padding-top:26px}
+    .block,.stats,.sources .src,.vcard,.hero-fig{break-inside:avoid}
+    .wrap{max-width:none;padding:0}
+    .table-wrap{overflow:visible}
+    table.hist{min-width:0}
+  }
+  /* 窄纸打印（手机竖屏、A5/小票宽度）：放开换行，避免最右的来源列被页边裁掉 */
+  @media print and (max-width:460px){
+    table.hist{min-width:0}
+    table.hist th{padding-right:8px}
+    table.hist td{padding-right:8px}
+    table.hist td:first-child{width:auto}
+    table.hist td.src{white-space:normal}
+  }
+  @media print and (max-width:340px){
+    table.hist td{font-size:12px;padding:10px 6px 10px 0}
+    table.hist th{font-size:10px;padding:0 6px 8px 0}
+  }
+</style>
+</head>
+<body>
+<input type="checkbox" id="langswitch" {{LANG_EN_CHECKED}} aria-label="Switch report language / 切换报告语言">
+<div class="sheet">
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="brand"><i></i><span class="t-zh">房源简报</span><span class="t-en">Listing Brief</span></div>
+      <div class="topbar-r">
+        <span class="stamp">{{GENERATED_DATE}} · {{GENERATED_TIME}}</span>
+        <label class="lang-btn" for="langswitch" role="button" aria-label="切换语言 / Switch language">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 5h8M6 3v2M4 5c0 2.4 2.1 4.4 4.6 5.2M8.4 5c-.5 2.4-2.4 4.5-4.9 5.6M9.5 13l2.6-6.6L14.7 13M10.5 11h3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="t-zh">中文 · EN</span><span class="t-en">EN · 中文</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- ============ HERO ============ -->
+    <section class="hero">
+      <div class="hero-txt">
+        <div class="badges">
+          <span class="badge badge--status"><span class="t-zh">{{BADGE_STATUS_ZH}}</span><span class="t-en">{{BADGE_STATUS_EN}}</span></span>
+          <span class="badge badge--meta"><span class="t-zh">{{BADGE_META_ZH}}</span><span class="t-en">{{BADGE_META_EN}}</span></span>
+        </div>
+        <h1>{{ADDRESS}}</h1>
+        <p class="sub">{{ADDRESS_SUB}}</p>
+        <p class="lede t-zh">{{SUMMARY_ZH}}</p>
+        <p class="lede t-en">{{SUMMARY_EN}}</p>
+      </div>
+      <figure class="hero-fig">
+        <div class="fig-frame" style="background-image:url('{{HERO_IMAGE_URL}}');background-repeat:no-repeat">
+          <!-- OPTIONAL:HERO_PLACEHOLDER -->
+          <div class="fig-ph" aria-hidden="true">
+            <svg viewBox="0 0 200 130" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M28 112V62L74 30l46 32v50"/><path d="M120 64l20-14 32 22v40"/><path d="M28 112h144"/><path d="M58 112V84h22v28M92 84h16v14H92zM142 94h14v18h-14z"/><path d="M74 44V30h14v22"/><path d="M150 44v-9l10 7v5"/><path d="M20 112h160"/>
+            </svg>
+          </div>
+          <!-- /OPTIONAL:HERO_PLACEHOLDER -->
+        </div>
+        <figcaption>
+          <span class="t-zh">{{HERO_IMAGE_CAPTION_ZH}}</span><span class="t-en">{{HERO_IMAGE_CAPTION_EN}}</span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- ============ KEY STATS ============ -->
+    <section class="stats" aria-label="Key figures">
+      <div class="stat">
+        <span class="k"><span class="t-zh">{{STAT_1_LABEL_ZH}}</span><span class="t-en">{{STAT_1_LABEL_EN}}</span></span>
+        <span class="v">{{STAT_1_VALUE}}</span>
+        <span class="n"><span class="t-zh">{{STAT_1_NOTE_ZH}}</span><span class="t-en">{{STAT_1_NOTE_EN}}</span></span>
+      </div>
+      <div class="stat">
+        <span class="k"><span class="t-zh">{{STAT_2_LABEL_ZH}}</span><span class="t-en">{{STAT_2_LABEL_EN}}</span></span>
+        <span class="v"><span class="t-zh">{{STAT_2_VALUE_ZH}}</span><span class="t-en">{{STAT_2_VALUE_EN}}</span></span>
+        <span class="n"><span class="t-zh">{{STAT_2_NOTE_ZH}}</span><span class="t-en">{{STAT_2_NOTE_EN}}</span></span>
+      </div>
+      <div class="stat">
+        <span class="k"><span class="t-zh">{{STAT_3_LABEL_ZH}}</span><span class="t-en">{{STAT_3_LABEL_EN}}</span></span>
+        <span class="v">{{STAT_3_VALUE}}</span>
+        <span class="n"><span class="t-zh">{{STAT_3_NOTE_ZH}}</span><span class="t-en">{{STAT_3_NOTE_EN}}</span></span>
+      </div>
+      <div class="stat">
+        <span class="k"><span class="t-zh">{{STAT_4_LABEL_ZH}}</span><span class="t-en">{{STAT_4_LABEL_EN}}</span></span>
+        <span class="v">{{STAT_4_VALUE}}</span>
+        <span class="n"><span class="t-zh">{{STAT_4_NOTE_ZH}}</span><span class="t-en">{{STAT_4_NOTE_EN}}</span></span>
+      </div>
+    </section>
+
+    <!-- ============ FACTS ============ -->
+    <section class="block">
+      <h2><span class="t-zh">房源档案</span><span class="t-en">Property facts</span></h2>
+      <dl class="facts">
+        <!-- REPEAT:FACT_ROWS -->
+        <div class="fact">
+          <dt><span class="t-zh">{{FACT_LABEL_ZH}}</span><span class="t-en">{{FACT_LABEL_EN}}</span></dt>
+          <dd><span class="t-zh">{{FACT_VALUE_ZH}}</span><span class="t-en">{{FACT_VALUE_EN}}</span></dd>
+        </div>
+        <!-- /REPEAT:FACT_ROWS -->
+      </dl>
+    </section>
+
+    <!-- OPTIONAL:HIGHLIGHTS -->
+    <!-- ============ HIGHLIGHTS ============ -->
+    <section class="block">
+      <h2><span class="t-zh">亮点</span><span class="t-en">Highlights</span></h2>
+      <ul class="high">
+        <!-- REPEAT:HIGHLIGHTS -->
+        <li><span class="t-zh">{{HIGHLIGHT_ZH}}</span><span class="t-en">{{HIGHLIGHT_EN}}</span></li>
+        <!-- /REPEAT:HIGHLIGHTS -->
+      </ul>
+    </section>
+    <!-- /OPTIONAL:HIGHLIGHTS -->
+
+    <!-- ============ PRICE & MARKET REFERENCE ============ -->
+    <section class="block">
+      <h2><span class="t-zh">价格与市场参考</span><span class="t-en">Price &amp; market reference</span></h2>
+      <!-- OPTIONAL:HISTORY -->
+      <div class="table-wrap">
+        <table class="hist">
+          <thead>
+            <tr>
+              <th><span class="t-zh">日期</span><span class="t-en">Date</span></th>
+              <th><span class="t-zh">记录</span><span class="t-en">Event</span></th>
+              <th><span class="t-zh">价格</span><span class="t-en">Price</span></th>
+              <th><span class="t-zh">来源</span><span class="t-en">Source</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- REPEAT:HISTORY_ROWS -->
+            <tr>
+              <td>{{HIST_DATE}}</td>
+              <td><span class="t-zh">{{HIST_EVENT_ZH}}</span><span class="t-en">{{HIST_EVENT_EN}}</span></td>
+              <td class="price">{{HIST_PRICE}}</td>
+              <td class="src"><span class="t-zh">{{HIST_SOURCE_ZH}}</span><span class="t-en">{{HIST_SOURCE_EN}}</span></td>
+            </tr>
+            <!-- /REPEAT:HISTORY_ROWS -->
+          </tbody>
+        </table>
+      </div>
+      <!-- /OPTIONAL:HISTORY -->
+      <!-- OPTIONAL:VALUATION -->
+      <p class="eyebrow"><span class="t-zh">参考估值</span><span class="t-en">Reference estimates</span></p>
+      <div class="valu">
+        <!-- REPEAT:VALUATION_ROWS -->
+        <div class="vcard">
+          <span class="vsrc">{{VALU_SOURCE}}</span>
+          <span class="vval"><span class="t-zh">{{VALU_VALUE_ZH}}</span><span class="t-en">{{VALU_VALUE_EN}}</span></span>
+          <span class="vnote"><span class="t-zh">{{VALU_NOTE_ZH}}</span><span class="t-en">{{VALU_NOTE_EN}}</span></span>
+        </div>
+        <!-- /REPEAT:VALUATION_ROWS -->
+      </div>
+      <!-- /OPTIONAL:VALUATION -->
+    </section>
+
+    <!-- ============ SOURCES & VERIFICATION ============ -->
+    <section class="block">
+      <h2><span class="t-zh">来源与核验</span><span class="t-en">Sources &amp; verification</span></h2>
+      <div class="sources">
+        <!-- REPEAT:SOURCE_ROWS -->
+        <div class="src">
+          <div class="src-top"><span class="src-name">{{SRC_NAME}}</span><span class="src-time">{{SRC_FETCHED}}</span></div>
+          <span class="src-role"><span class="t-zh">{{SRC_ROLE_ZH}}</span><span class="t-en">{{SRC_ROLE_EN}}</span></span>
+          <a class="src-url" href="{{SRC_URL}}" target="_blank" rel="noopener noreferrer">{{SRC_URL}}</a>
+        </div>
+        <!-- /REPEAT:SOURCE_ROWS -->
+      </div>
+      <p class="verify"><span class="t-zh">{{VERIFY_SUMMARY_ZH}}</span><span class="t-en">{{VERIFY_SUMMARY_EN}}</span></p>
+      <!-- OPTIONAL:VERIFY_NOTES -->
+      <ul class="notes">
+        <!-- REPEAT:VERIFY_NOTES -->
+        <li><span class="t-zh">{{VNOTE_ZH}}</span><span class="t-en">{{VNOTE_EN}}</span></li>
+        <!-- /REPEAT:VERIFY_NOTES -->
+      </ul>
+      <!-- /OPTIONAL:VERIFY_NOTES -->
+    </section>
+
+    <!-- ============ NOTES ============ -->
+    <section class="block">
+      <h2><span class="t-zh">注意事项</span><span class="t-en">Notes</span></h2>
+      <ul class="notes notes--plain">
+        <!-- REPEAT:CAVEATS -->
+        <li><span class="t-zh">{{CAVEAT_ZH}}</span><span class="t-en">{{CAVEAT_EN}}</span></li>
+        <!-- /REPEAT:CAVEATS -->
+      </ul>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p class="dis t-zh">{{DISCLAIMER_ZH}}</p>
+      <p class="dis t-en">{{DISCLAIMER_EN}}</p>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>
