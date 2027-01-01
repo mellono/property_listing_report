@@ -136,7 +136,7 @@ def validate_folder(folder, label, expect_name=None):
     h2 = [l for l in lines if l.startswith("## ")]
     check(len(h2) >= 3, "%s SKILL.md has >=3 level-2 sections" % label, len(h2))
     check(40 <= len(lines) <= 200, "%s SKILL.md stays slim: 40-200 lines" % label, len(lines))
-    check(len(s.encode("utf-8")) <= 22 * 1024, "%s SKILL.md stays slim: <= 22 KB (was 44 KB)" % label, round(len(s.encode("utf-8")) / 1024, 1))
+    check(len(s.encode("utf-8")) <= 24 * 1024, "%s SKILL.md stays slim: <= 24 KB (was 44 KB; +PDF preview rule)" % label, round(len(s.encode("utf-8")) / 1024, 1))
     check(not re.search(r"[\u2460-\u2473]|[（(]\s*[1-9]\s*[)）]", s),
           "%s SKILL.md uses no circled or bracketed numbering" % label)
     bad = re.findall(r"\{\{|\}\}|\bTODO\b|\bFIXME\b|\bTBD\b|XXX", s)
@@ -174,6 +174,21 @@ def validate_folder(folder, label, expect_name=None):
     check("1MB" in s and "1.6MB" in s and "python3 -m pip install --user Pillow" in s,
           "%s SKILL.md states the 1 MB photo / 1.6 MB HTML limits and the Pillow install attempt" % label)
     check("muse.connector_search" in s and "muse.skill_search" in s, "%s SKILL.md names connector/skill search fallback" % label)
+    check("「打开浏览器」" in s and "「打开预览」" in s and "点聊天里的「打开浏览器」" not in s and "点「控制浏览器」暂停我" not in s,
+          "%s SKILL.md describes the browser card button as 打开浏览器 -> 打开预览 (same cloud browser), without inventing a fixed second button" % label)
+    check("以 Muse 设置的语言为准" in s and "设为其他任何语言就全程英文" in s and "只听用户明确提出的换语言要求" in s
+          and "为打字方便发英文" in s and "仍回中文" in s
+          and "跟随用户语言" not in s and "报告默认语言取本轮提问语言" not in s,
+          "%s SKILL.md follows Muse's language setting (Chinese -> Chinese, any other language -> English) unless the user explicitly asks to switch; English typing in a Chinese UI does not switch" % label)
+    check("不转 PDF" not in s and "HTML → PDF" in s and "PDF 预览版" in s and "listing-brief-<slug>-<YYYYMMDD>.pdf" in s,
+          "%s SKILL.md exports the generated HTML to a same-name PDF preview (Muse HTML -> PDF), not 'no PDF'" % label)
+    check("只挂 PDF 一个文件卡片" in s and "聊天附件只放 PDF 一个文件" in s and "PDF 只供聊天预览" in s,
+          "%s SKILL.md shows only the PDF file card in chat (never PDF + HTML cards together)" % label)
+    check("邮件附件固定为 HTML" in s and "不要附 PDF" in s and "发信附件永远是 HTML" in s,
+          "%s SKILL.md pins the email attachment to the HTML file, not the PDF" % label)
+    check("HTML 路径（文字写出）" not in s and "把 HTML 路径交给用户" not in s and "只给 HTML 路径" not in s
+          and "属内部流程" in s and "不写进回复" in s and "不向用户汇报" in s,
+          "%s SKILL.md keeps the HTML path and PDF self-check results internal (never shown to the user)" % label)
     refs = {}
     for rp in ["references/sources.md", "references/placeholder-spec.md", "references/troubleshooting.md"]:
         refs[rp] = read_text(os.path.join(folder, rp))
@@ -195,6 +210,14 @@ def validate_folder(folder, label, expect_name=None):
     trb_doc = refs["references/troubleshooting.md"]
     check("航拍" in trb_doc and "户型图" in trb_doc and "python3 -m pip install --user Pillow" in trb_doc and "300KB" not in trb_doc,
           "%s references/troubleshooting.md covers non-house photos and the Pillow install fallback" % label)
+    check("两个文件卡片" in trb_doc and "PDF 导出失败" in trb_doc and "HTML 作附件" in trb_doc,
+          "%s references/troubleshooting.md covers the single PDF card rule, PDF export failure and HTML attachment" % label)
+    check("属内部流程" in trb_doc and "HTML 路径" in trb_doc and "不展示给用户" in trb_doc,
+          "%s references/troubleshooting.md keeps HTML path / PDF self-check results out of user-facing replies" % label)
+    check("打开浏览器" in trb_doc and "打开预览" in trb_doc and "同一个" in trb_doc,
+          "%s references/troubleshooting.md explains 打开浏览器 / 打开预览 are the same cloud browser at different stages" % label)
+    check("以 Muse 设置的语言为准" in trb_doc and "不触发换语言" in trb_doc and "为打字方便发英文" in trb_doc,
+          "%s references/troubleshooting.md keeps dialogue/report language on Muse's setting unless the user asks to switch (English typing does not)" % label)
     check("300KB" not in s and "600KB" not in s and "300 KB" not in s,
           "%s SKILL.md has no stale 300KB/600KB limits" % label)
     doc = s + "\n" + "\n".join(refs.values())
@@ -259,6 +282,8 @@ def validate_folder(folder, label, expect_name=None):
     check(all(k in cfg for k in ["language", "currency", "browser_mode", "recipient_email", "cc_email", "sites"]),
           "%s config.json has required keys" % label, sorted(cfg.keys()))
     check(cfg.get("currency") == "CAD" and cfg.get("language") in ("zh-CN", "en"), "%s config currency/language ok" % label)
+    check("以 Muse 设置的语言为准" in cfg.get("_note", "") and "兜底" in cfg.get("_note", ""),
+          "%s config.json note says language follows Muse's setting and the value is only a fallback" % label)
     check(cfg.get("browser_mode") in ("auto", "cloud", "local"), "%s config browser_mode ok" % label, cfg.get("browser_mode"))
     check(isinstance(cfg.get("recipient_email"), str) and cfg.get("recipient_email") == "", "%s recipient_email starts empty (not forced)" % label, repr(cfg.get("recipient_email")))
     sites = cfg.get("sites") or []
@@ -310,6 +335,23 @@ def validate_folder(folder, label, expect_name=None):
     ptext = pprint.group(1) if pprint else ""
     check(".table-wrap{overflow:visible}" in ptext and "table.hist{min-width:0}" in ptext, "%s template print rules for source column" % label)
     check("@media print and (max-width:460px)" in tpl and "@media print and (max-width:340px)" in tpl, "%s template narrow print breakpoints" % label)
+    check('<img class="fig-img" src="{{HERO_IMAGE_URL}}" alt="">' in tpl,
+          "%s template renders the cover photo as a real <img> (survives PDF export without backgrounds)" % label)
+    check('class="fig-frame" style=' not in tpl and "background-image:url('{{HERO_IMAGE_URL}}'" not in tpl,
+          "%s template does not paint the cover photo as a CSS background-image" % label)
+    check(".fig-img{display:block;width:100%;max-width:100%;height:auto}" in tpl and "object-fit" not in tpl
+          and "aspect-ratio" not in tpl and "inset:0" not in tpl,
+          "%s template keeps the cover <img> a plain in-flow image (no aspect-ratio/object-fit/inset needed by some PDF exporters)" % label)
+    check(".fig-frame{border-radius:18px;overflow:hidden}" in tpl and "box-shadow" not in tpl and "text-shadow" not in tpl,
+          "%s template cover frame uses rounding only, no box-shadow/text-shadow (some PDF exporters paint shadows as solid black)" % label)
+    check(".fig-ph{padding:17% 0;" in tpl,
+          "%s template placeholder box sizes itself without aspect-ratio" % label)
+    check("settle_hero_image" in bs and '"fig-img"' in bs,
+          "%s build_report.py drops the hero <img> on the no-photo path and guards the markup" % label)
+    check('if "aspect-ratio" in out or "object-fit" in out:' in bs and "流式 <img>" in bs,
+          "%s build_report.py rejects covers that depend on aspect-ratio/object-fit" % label)
+    check('if "box-shadow" in out or "text-shadow" in out:' in bs and "实心黑边" in bs,
+          "%s build_report.py rejects box-shadow/text-shadow (PDF-safe)" % label)
     check('id="langswitch"' in tpl and "#langswitch:checked ~ .sheet .t-zh{display:none}" in tpl, "%s template CSS-only language switch" % label)
     check("http://" not in tpl.replace("http://www.w3.org", "") and "<script" not in tpl, "%s template has no external scripts or http assets" % label)
 
@@ -499,6 +541,11 @@ def selftest_build(skill_dir, label, tpl):
             check("{{" not in html and "<!-- REPEAT" not in html and "<!-- OPTIONAL" not in html,
                   "%s fixture output keeps no placeholders or markers" % label)
             check("data:image/jpeg;base64," in html, "%s fixture output embeds the photo" % label)
+            check('<img class="fig-img" src="data:image/jpeg;base64,' in html
+                  and not re.search(r'background-image\s*:\s*url\([\'"]?data:image', html)
+                  and "aspect-ratio" not in html and "object-fit" not in html
+                  and "box-shadow" not in html and "text-shadow" not in html,
+                  "%s fixture output embeds the cover photo as <img>, not a CSS background; no shadows" % label)
             check('rel="icon" type="image/svg+xml"' in html and 'id="langswitch"' in html,
                   "%s fixture output keeps favicon and CSS switch" % label)
 
@@ -567,8 +614,8 @@ def selftest_build(skill_dir, label, tpl):
         check(ok_np, "%s build_report.py accepts the no-photo path with HERO_IMAGE_URL omitted" % label, msg[:200] if not ok_np else "")
         if ok_np:
             nhtml = read_text(os.path.join(tmp, "nophoto.html"))
-            check("data:image/jpeg" not in nhtml and "fig-ph" in nhtml,
-                  "%s no-photo output keeps the placeholder layer and embeds no photo" % label)
+            check("data:image/jpeg" not in nhtml and "fig-ph" in nhtml and '<img class="fig-img"' not in nhtml,
+                  "%s no-photo output keeps the placeholder layer and embeds no photo <img>" % label)
 
         # paired shorthand + omitted defaults; slug/date derived into the default output path
         sd = json.loads(json.dumps(data))
@@ -714,6 +761,11 @@ def validate_report(path, label):
           "%s no leftover REPEAT/OPTIONAL markers" % label)
     check('rel="icon" type="image/svg+xml"' in s and 'rel="apple-touch-icon"' in s, "%s favicon links present" % label)
     check("data:image/jpeg;base64," in s, "%s embedded listing photo present" % label)
+    check('<img class="fig-img" src="data:image/jpeg;base64,' in s
+          and not re.search(r'background-image\s*:\s*url\([\'"]?data:image', s)
+          and "aspect-ratio" not in s and "object-fit" not in s
+          and "box-shadow" not in s and "text-shadow" not in s,
+          "%s cover photo is a plain in-flow <img> (PDF-safe, no background/aspect-ratio/object-fit/shadow)" % label)
     check("@media print and (max-width:460px)" in s and ".table-wrap{overflow:visible}" in s, "%s print rules present" % label)
     check("双平台" not in s and "两平台" not in s, "%s no legacy dual-platform wording" % label)
     check(len(s.encode("utf-8")) < 1600 * 1024, "%s size under 1.6MB" % label, round(len(s.encode("utf-8")) / 1024, 1))

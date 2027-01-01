@@ -55,7 +55,7 @@ cd "<技能目录>" && python3 scripts/fetch_photo.py <图片直链或本地截�
 | 占位符 | 填法 |
 |---|---|
 | `TITLE` | 默认语言：`<地址>, <城市 省 邮编> · 房源简报` 或 `<Address>, <City, Prov Postal> · Listing Brief`（须含「房源简报」或「Listing Brief」）；可省略 |
-| `LANG_EN_CHECKED` | 默认英文填 `checked`；默认中文留空（只能是这两个值之一）；必填 |
+| `LANG_EN_CHECKED` | 默认语言：Muse 语言设置为非中文（或用户明确点名英文）时填 `checked`；中文留空（中文界面里用户用英文打字也留空）；只能是这两个值之一；必填 |
 | `GENERATED_DATE` / `GENERATED_TIME` | `YYYY-MM-DD` / `HH:MM`；可省略（运行环境本地时间） |
 | `ADDRESS` | 街道地址，含单元号，不含城市 |
 | `ADDRESS_SUB` | 城市 · 省缩写 邮编，可跟社区名，` · ` 连接 |
@@ -94,7 +94,7 @@ cd "<技能目录>" && python3 scripts/fetch_photo.py <图片直链或本地截�
 
 - 输入：图片直链（http/https）或本地文件（浏览器区域截图）。支持 JPEG / PNG / WEBP；按文件头判断，HTML 错误页、验证页会被拒绝。防盗链链接加 `--referer <来源页 URL>`。照片内容须能反映房屋本身（室内实景或建筑外观），航拍/概览图/地图/户型图/Logo/人物照不算，挑选规则见 `SKILL.md` 第 4 步第 5 条与 `sources.md` 第 5 节。
 - 大小：原图 ≤ 1MB 直接内嵌；超过则转成 JPEG（长边约 1280px、质量 80，必要时逐档缩小直到 ≤ 1MB）。优先用本机 Pillow，没有则用 PATH 里的 ffmpeg；两者都没有或图片解不开时 `FAIL:`，不改数据文件（此时可试装 `python3 -m pip install --user Pillow`，或改用 Realtor.ca 图库小图 / 区域截图）。
-- 写入：`--inject data.json` 会设置 `fields.HERO_IMAGE_URL = data:image/jpeg;base64,…` 并把 `optional.HERO_PLACEHOLDER` 置 `false`（原子替换）；`--uri-out uri.txt` 只把 data URI 写到文件。模板把 `HERO_IMAGE_URL` 放在 CSS `url('…')` 里，base64 不能有换行或单引号。
+- 写入：`--inject data.json` 会设置 `fields.HERO_IMAGE_URL = data:image/jpeg;base64,…` 并把 `optional.HERO_PLACEHOLDER` 置 `false`（原子替换）；`--uri-out uri.txt` 只把 data URI 写到文件。模板把 `HERO_IMAGE_URL` 放在 `<img class="fig-img" src="{{HERO_IMAGE_URL}}" alt="">` 的 `src` 里（真实 `<img>`，用 `width:100%;height:auto` 按原始比例显示，不用 CSS 背景图、`aspect-ratio`、`object-fit`，部分 PDF 导出器不支持会把照片裁歪；封面框 `.fig-frame` 只留圆角、不加 `box-shadow`，有的 PDF 导出器会把阴影画成实心黑边），不能有换行或引号；无图时脚本会删掉这个 `<img>`。
 - 无图（确实取不到）：不运行 `fetch_photo.py`；`HERO_IMAGE_URL` 留空或省略，`optional.HERO_PLACEHOLDER` 设 `true`（保留线稿占位层，不删），图注写 `主图未获取 · 以来源页面为准` / `Photo not retrieved — see source pages`，并在注意事项写明原因。
 - 有照片时 `optional.HERO_PLACEHOLDER` 必须是 `false`（线稿占位层整块删除，不删会盖住照片）；图注不得写「未获取」。单图 ≤ 1MB，整个 HTML 控制在 1.6MB 以内（脚本校验）。
 - 禁止用 AI 生成图、示意图或无关房源的照片充当挂牌照片。

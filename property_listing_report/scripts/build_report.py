@@ -423,6 +423,17 @@ def fill_fields(text, fields, fails):
     return text
 
 
+def settle_hero_image(text, fields, fails):
+    """Cover photo stays a real <img> (PDF exporters often drop CSS background images)."""
+    tags = re.findall(r'<img class="fig-img"[^>]*>', text)
+    if len(tags) != 1:
+        fails.append("模板封面 <img> 缺失或重复（找到 %d 处）" % len(tags))
+        return text
+    if not str(fields.get("HERO_IMAGE_URL", "")).strip():
+        text = re.sub(r'[ \t]*<img class="fig-img"[^>]*>\n?', "", text)
+    return text
+
+
 def money_tokens(s):
     return sorted(re.findall(r"\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?|\d(?:[\d,]*\d)?(?:\.\d+)?\s?%", s))
 
@@ -525,10 +536,20 @@ def post_checks(out, data, fails, warns):
 
     cap_zh = str(fields.get("HERO_IMAGE_CAPTION_ZH", ""))
     cap_en = str(fields.get("HERO_IMAGE_CAPTION_EN", ""))
+    if re.search(r'class="fig-frame"[^>]*background-image|background-image\s*:\s*url\([\'"]?data:image', out):
+        fails.append("封面照片不能写成 CSS background-image（PDF 导出常不渲染背景图），须用 <img> 内嵌")
+    if "aspect-ratio" in out or "object-fit" in out:
+        fails.append("封面样式不能依赖 aspect-ratio / object-fit（部分 PDF 导出器不支持，会把照片裁歪）；须用 width:100%;height:auto 的流式 <img>")
+    if "box-shadow" in out or "text-shadow" in out:
+        fails.append("报告不能使用 box-shadow / text-shadow（部分 PDF 导出器会把阴影画成实心黑边）；封面框只用圆角裁切")
     if optional.get("HERO_PLACEHOLDER") is False:
+        if '<img class="fig-img" src="data:image/' not in out:
+            fails.append("有照片时输出缺少 <img class=\"fig-img\"> 封面图（PDF 导出会丢图）")
         if "未获取" in cap_zh or "not retrieved" in cap_en.lower():
             fails.append("有照片时图注不能写「未获取 / not retrieved」：按实际来源写 封面照片 · 来源 <站名>")
     elif optional.get("HERO_PLACEHOLDER") is True:
+        if re.search(r'<img[^>]*class="fig-img"', out):
+            fails.append("无照片时不应输出封面 <img>")
         if "未获取" not in cap_zh or "not retrieved" not in cap_en.lower():
             fails.append("无照片时图注须写 主图未获取 · 以来源页面为准 / Photo not retrieved — see source pages")
 
@@ -616,6 +637,7 @@ def main(argv=None):
     text = drop_empty_price_section(text, optional, fails)
     text = expand_repeats(text, repeats, fails)
     text = fill_fields(text, fields, fails)
+    text = settle_hero_image(text, fields, fails)
     out_path = resolve_out(args, work, fails)
     if not fails:
         post_checks(text, work, fails, warns)

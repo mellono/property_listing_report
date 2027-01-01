@@ -46,9 +46,10 @@
   .sub{margin:0;font-size:14.5px;letter-spacing:.015em;color:var(--ink-2)}
   .lede{margin:24px 0 0;padding-left:18px;border-left:2px solid var(--accent);font-size:16.5px;line-height:1.68;color:var(--ink-2);max-width:58ch}
   .hero-fig{margin:0}
-  .fig-frame{position:relative;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background-color:#ece7dd;background-size:cover;background-position:center;box-shadow:0 14px 34px rgba(27,26,23,.10),0 2px 6px rgba(27,26,23,.05)}
-  .fig-ph{position:absolute;inset:0;display:grid;place-items:center;color:#b4a992}
-  .fig-ph svg{width:58%;height:auto;opacity:.9}
+  .fig-frame{border-radius:18px;overflow:hidden}
+  .fig-img{display:block;width:100%;max-width:100%;height:auto}
+  .fig-ph{padding:17% 0;text-align:center;color:#b4a992}
+  .fig-ph svg{display:inline-block;width:58%;height:auto;opacity:.9}
   figcaption{margin-top:11px;font-size:11.5px;line-height:1.5;color:var(--muted)}
 
   /* key stats */
@@ -114,7 +115,7 @@
   @media (max-width:860px){
     .wrap{padding:0 20px}
     .hero{grid-template-columns:1fr;gap:26px;padding:30px 0 28px}
-    .fig-frame{aspect-ratio:16/9;border-radius:14px}
+    .fig-frame{border-radius:14px}
     .lede{font-size:15.5px;margin-top:20px}
     .stats{grid-template-columns:repeat(2,1fr)}
     .stat{padding:18px 18px 16px}
@@ -186,7 +187,7 @@
         <p class="lede t-en">{{SUMMARY_EN}}</p>
       </div>
       <figure class="hero-fig">
-        <div class="fig-frame" style="background-image:url('{{HERO_IMAGE_URL}}');background-repeat:no-repeat">
+        <div class="fig-frame">
           <!-- OPTIONAL:HERO_PLACEHOLDER -->
           <div class="fig-ph" aria-hidden="true">
             <svg viewBox="0 0 200 130" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
@@ -194,6 +195,7 @@
             </svg>
           </div>
           <!-- /OPTIONAL:HERO_PLACEHOLDER -->
+          <img class="fig-img" src="{{HERO_IMAGE_URL}}" alt="">
         </div>
         <figcaption>
           <span class="t-zh">{{HERO_IMAGE_CAPTION_ZH}}</span><span class="t-en">{{HERO_IMAGE_CAPTION_EN}}</span>

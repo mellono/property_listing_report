@@ -1,5 +1,5 @@
 {
-  "_note": "房源简报技能 property_listing_report。元数据在 skill.yaml（Muse 读取），本文件是运行配置。sites 为来源数组，可追加更多来源（每项 {name, domain}，报告按来源数量自适应）；currency=CAD；language 只是报告默认语言的兜底（zh-CN 或 en）：报告本身始终中英双语、右上角一键切换，默认语言跟随用户提问语言。browser_mode=auto 表示当前已在用用户本机 Chrome 就沿用其登录态，否则用对话内云浏览器并在撞登录墙时请用户接管登录（手机端就走这条路）；cloud=只用对话内云浏览器；local=强制本机 Chrome 扩展（仅桌面、用户明确要求时）。recipient_email 可留空：留空时使用时问一次，用户不填/跳过就不发邮件、只交付报告（不得强制）；用户给了邮箱且同意设为默认时才写回。用户临时指定的收件人只对本次生效，不改本文件。触发输入支持三类：加拿大地址、房源链接、MLS® 编号（如 W12345678）。",
+  "_note": "房源简报技能 property_listing_report。元数据在 skill.yaml（Muse 读取），本文件是运行配置。sites 为来源数组，可追加更多来源（每项 {name, domain}，报告按来源数量自适应）；currency=CAD；language 只是 Muse 语言设置读不到时的兜底（zh-CN 或 en）：对话语言与报告默认语言均以 Muse 设置的语言为准（设为中文→中文，设为其他任何语言→英文，用户明确要求换语言除外）；报告本身始终中英双语、右上角一键切换。browser_mode=auto 表示当前已在用用户本机 Chrome 就沿用其登录态，否则用对话内云浏览器并在撞登录墙时请用户接管登录（手机端就走这条路）；cloud=只用对话内云浏览器；local=强制本机 Chrome 扩展（仅桌面、用户明确要求时）。recipient_email 可留空：留空时使用时问一次，用户不填/跳过就不发邮件、只交付报告（不得强制）；用户给了邮箱且同意设为默认时才写回。用户临时指定的收件人只对本次生效，不改本文件。触发输入支持三类：加拿大地址、房源链接、MLS® 编号（如 W12345678）。",
   "language": "zh-CN",
   "currency": "CAD",
   "browser_mode": "auto",
