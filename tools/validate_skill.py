@@ -454,8 +454,15 @@ def validate_folder(folder, label, expect_name=None):
     check(bool(m) and ok_png, "%s template has 180x180 inline PNG apple-touch-icon" % label)
     pprint = re.search(r"@media print\{(.*?)\n  \}", tpl, re.S)
     ptext = pprint.group(1) if pprint else ""
-    check(".table-wrap{overflow:visible}" in ptext and "table.hist{min-width:0}" in ptext, "%s template print rules for source column" % label)
-    check("@media print and (max-width:460px)" in tpl and "@media print and (max-width:340px)" in tpl, "%s template narrow print breakpoints" % label)
+    check('name="viewport" content="width=794"' in tpl and "@page{size:A4;margin:0}" in tpl
+          and ".wrap{max-width:794px;margin:0 auto;padding:0 28px}" in tpl,
+          "%s template fixes A4/794px layout so HTML on phone/PC, A4 print and PDF match" % label)
+    check("@media (max-width:" not in tpl and not re.search(r"\d+(?:\.\d+)?vw\b", tpl),
+          "%s template has no responsive breakpoints or viewport-relative font sizes" % label)
+    check(".table-wrap{overflow:visible}" in ptext and "table.hist{min-width:0}" in ptext
+          and "max-width:none" not in ptext and "background:#fff" not in ptext
+          and ".block," not in ptext and "display:none !important" not in ptext,
+          "%s template print rules change only overflow and page breaks (same margins, colors and layout)" % label)
     check('<img class="fig-img" src="{{HERO_IMAGE_URL}}" alt="">' in tpl,
           "%s template renders the cover photo as a real <img> (survives PDF export without backgrounds)" % label)
     check('class="fig-frame" style=' not in tpl and "background-image:url('{{HERO_IMAGE_URL}}'" not in tpl,
@@ -1019,7 +1026,9 @@ def validate_report(path, label):
           and "aspect-ratio" not in s and "object-fit" not in s
           and "box-shadow" not in s and "text-shadow" not in s,
           "%s cover photo is a plain in-flow <img> (PDF-safe, no background/aspect-ratio/object-fit/shadow)" % label)
-    check("@media print and (max-width:460px)" in s and ".table-wrap{overflow:visible}" in s, "%s print rules present" % label)
+    check('name="viewport" content="width=794"' in s and "@page{size:A4;margin:0}" in s
+          and ".wrap{max-width:794px" in s and ".table-wrap{overflow:visible}" in s,
+          "%s fixed-layout and print rules present" % label)
     check("双平台" not in s and "两平台" not in s, "%s no legacy dual-platform wording" % label)
     check(len(s.encode("utf-8")) < 1600 * 1024, "%s size under 1.6MB" % label, round(len(s.encode("utf-8")) / 1024, 1))
     check("<html lang=\"zh-CN\">" in s, "%s html lang kept" % label)

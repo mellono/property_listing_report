@@ -150,7 +150,7 @@
 5. **封面照片（必做）**：能反映房屋本身面貌的横版挂牌照——室内实景（客厅/起居室、厨房、卧室等）或整栋/单元外观；航拍、社区鸟瞰、带地名概览图、地图、户型图、Logo、人物照跳过。优先 Realtor.ca 图库照片（85–170KB，免压缩），其次 HouseSigma；先看缩略图或大图确认，不盲取第一张直链；拿不到时依次试区域截图、公开索引站（同 MLS® 同套房；每路最多重试 2 次，拿到就停），细则见 `references/sources.md` 第 5 节。拿到直链或截图后一步内嵌：`cd "<技能目录>" && python3 scripts/fetch_photo.py <图片直链或本地截图文件> --inject /tmp/property-brief-data.json`（防盗链加 `--referer <来源页 URL>`）。脚本校验文件头，≤1MB 原样内嵌，超过 1MB 用 Pillow 或 ffmpeg 压到 ≤1MB，写入 data URI 并把 `HERO_PLACEHOLDER` 置 `false`；成功 `OK:`，失败 `FAIL:` 且不动数据文件。缺 Pillow/ffmpeg 时先试 `python3 -m pip install --user Pillow`（仅需压缩时试；不行就换小图或截图）。**无图**：不运行脚本，`HERO_IMAGE_URL` 留空或省略，`optional.HERO_PLACEHOLDER` 设 `true`，图注写 `主图未获取 · 以来源页面为准` / `Photo not retrieved — see source pages`，注意事项写明原因。图注：`封面照片 · 来源 <站名>` / `Cover photo · via <site>`。
 6. 区块增删与条数由 JSON 控制、脚本校验：`optional` 列全 5 项（见 `--schema`；有图时 `HERO_PLACEHOLDER` 设 `false`，无图设 `true`）；`FACT_ROWS` 6–14（建议 8–12）、`HIGHLIGHTS` 3–5、`SOURCE_ROWS` 等于实际来源数、`CAVEATS` 3–5、`VERIFY_NOTES` 0–4、`HISTORY_ROWS` 1–6、`VALUATION_ROWS` 1–3；`HISTORY` 与 `VALUATION` 都关闭时整段「价格与市场参考」删除；来源列只写来源名，多个用 ` · ` 连接。
 7. 自检：脚本必须 0 失败（各项校验含 HTML ≤ 1.6MB、照片 ≤ 1MB）；`WARN:` 按提示核对后重跑。再目检一次：首屏是合格房屋照（非航拍/地图/户型图）、版面正常、点「中文 · EN」整页切换无残字；不合格换下一张重跑；环境打不开本地文件就跳过；模板与打印规则不改。
-8. **PDF 预览版**：HTML 通过自检后，用 Muse 自带的 HTML → PDF 导出把这份 HTML 转成同目录同名 `listing-brief-<slug>-<YYYYMMDD>.pdf`（同一份内容，不另排版）；导出后内部自查第一页（封面完整横图、无裁切无黑边），结果不向用户汇报。没有导出能力或导出失败 → 不伪造 PDF，说明一句导出失败即可（HTML 仍留档、发信照常）。PDF 只供聊天预览，发信附件永远是 HTML。
+8. **PDF 预览版**：HTML 通过自检后，用 Muse 自带的 HTML → PDF 导出把这份 HTML 转成同目录同名 `listing-brief-<slug>-<YYYYMMDD>.pdf`（同一份内容，不另排版）；导出后内部自查第一页（封面照片完整、版式与 HTML 一致、无裁切无黑边），结果不向用户汇报。没有导出能力或导出失败 → 不伪造 PDF，说明一句导出失败即可（HTML 仍留档、发信照常）。PDF 只供聊天预览，发信附件永远是 HTML。
 
 ## 第 5 步：发邮件
 

@@ -495,8 +495,9 @@ def post_checks(out, data, fails, warns):
         fails.append("站点图标（favicon / apple-touch-icon）缺失")
     if 'id="langswitch"' not in out or "#langswitch:checked ~ .sheet .t-zh{display:none}" not in out:
         fails.append("纯 CSS 语言开关被改动或缺失")
-    if "@media print and (max-width:460px)" not in out or ".table-wrap{overflow:visible}" not in out:
-        fails.append("打印规则被改动或缺失")
+    if ('name="viewport" content="width=794"' not in out or "@page{size:A4;margin:0}" not in out
+            or ".wrap{max-width:794px" not in out or ".table-wrap{overflow:visible}" not in out):
+        fails.append("固定版式与打印规则被改动或缺失")
     if "<script" in out.lower():
         fails.append("输出含 <script>（报告必须零脚本）")
     if re.search(r"<(?:link|img|iframe|script)\b[^>]*\b(?:href|src)\s*=\s*[\"']https?://", out, re.I):

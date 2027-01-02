@@ -103,4 +103,4 @@ cd "<技能目录>" && python3 scripts/fetch_photo.py <图片直链或本地截�
 
 - 保留模板 CSS、结构与 `t-zh` / `t-en` 成对包裹；不引入外部字体、脚本、CDN、iframe。
 - 模板 `<head>` 已内联站点图标（`rel="icon"` 的 SVG data URI 与 `apple-touch-icon` PNG base64）；语言切换是模板自带的纯 CSS 开关（顶栏「中文 · EN」），不要改成 JS。
-- 价格与市场参考表「来源」列与其他列同字号同墨色同内边距（来源卡样式限定在 `.sources .src`）；打印规则（`@media print`、460px、340px 两档）已固化，手改模板时必须保留。手改模板后要复测桌面、窄屏与打印。
+- 价格与市场参考表「来源」列与其他列同字号同墨色同内边距（来源卡样式限定在 `.sources .src`）；固定版式（`<meta name="viewport" content="width=794">`、`@page{size:A4;margin:0}`、`.wrap{max-width:794px}`、无响应式断点、`@media print` 只改溢出与分页）已固化，手改模板时必须保留，确保手机 / PC 的 HTML、A4 打印与导出的 PDF 版式和图片大小一致。手改模板后要复测 HTML 与打印。
