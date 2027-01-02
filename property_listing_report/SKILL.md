@@ -143,7 +143,7 @@ HouseSigma 的挂牌历史与 Realtor.ca 的部分资料需登录后才完整。
 
 ## 第 5 步：发邮件
 
-使用 Muse 已连接的邮箱连接器或内置邮件工具。**未连接邮箱**：告知到「设置 → 连接器」连接，不谎报已发送，直接交付报告（聊天里仍只挂 PDF 卡片）。
+发信按可用顺序：**Muse 自己的邮箱地址（`@muse.ai`，以 Muse 名义发出）** → 已连接的邮箱连接器（Gmail / Outlook 等）→ 内置邮件工具；用户明确指定用某个已连接的账户发则从之。**都没有**：说明还没开通 Muse Mail、也没连接个人邮箱，让用户二选一——开通 Muse Mail：说「设置你的邮箱地址 / set up your email address」，按 Muse App 里的提示操作；连接个人邮箱：到「设置 → 连接器」连接 Gmail / Outlook，再告诉 Muse 用哪个已连接的账户发。不谎报已发送，直接交付报告（聊天里仍只挂 PDF 卡片）；用户开通或连接后说「发给 <邮箱>」即可补发。
 
 - **收件人优先级**：本次临时指定（1–3 个）> `config.json` 的 `recipient_email` > 都没有则报告生成后只问一次：
 
@@ -154,6 +154,7 @@ HouseSigma 的挂牌历史与 Realtor.ca 的部分资料需登录后才完整。
 
   ```
   发给：a@x.com（临时指定，未改默认）
+  发件：<handle@muse.ai>（Muse 名义；改用已连接的个人邮箱时写该邮箱地址）
   主题：【房源简报】4010 - 4670 Assembly Way, Burnaby · 2026-12-31
   附件：listing-brief-4010-4670-assembly-way-burnaby-20261231.html
   回「发」就发出（ok / go / send 同效）；要改收件人或正文直接说。
@@ -189,6 +190,6 @@ HouseSigma 的挂牌历史与 Realtor.ca 的部分资料需登录后才完整。
 
 ## Available connectors
 
-- 邮件：Muse 已连接的邮箱连接器（Gmail 等，在「设置 → 连接器」查看或连接），用于第 5 步把报告 HTML 作为附件发出。
+- 邮件：优先 Muse 自己的邮箱地址（`@muse.ai`，以 Muse 名义发出）；其次已连接的邮箱连接器（Gmail 等，在「设置 → 连接器」查看或连接）。用于第 5 步把报告 HTML 作为附件发出。
 - 浏览器：Muse 对话内云浏览器（按钮文案与用法见 1.0），用于第 1 步打开来源站点与请用户接管登录。
-- 都找不到时：用 `muse.connector_search` 搜邮箱或浏览器连接器、`muse.skill_search` 查相关技能；仍没有就按第 5 步的未连接分支处理，不谎报已发送。
+- 都找不到时：用 `muse.connector_search` 搜邮箱或浏览器连接器、`muse.skill_search` 查相关技能；仍没有就按第 5 步「都没有」的处理，不谎报已发送。

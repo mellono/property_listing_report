@@ -1,5 +1,5 @@
 name: property_listing_report
 title: "房源简报 · Property Listing Brief"
-description: "加拿大房产的地址、HouseSigma / Realtor.ca 房源链接或 MLS® 编号（如 W12345678、R8765432）直接给出即可使用，不必加意图词；带上 report、property report、listing brief、summary、compare、报告、房源简报、汇总、对比等意图词同样触发；意图不明确时先问一句是否要做房源简报。到已配置的房地产来源核对同一套房源，生成以房源为主体、中英双语可切换的单文件 HTML 简报，经用户确认后以 HTML 作邮件附件发出；同一份另导出同名 PDF 仅在聊天里预览（聊天只挂 PDF 一个文件）。也用于房源设置与清理（无需房源输入）：查看房源设置、查看或增删房源来源网站、设置或清除房源简报默认收件人与默认抄送、清理房源报告；listing report settings, list / add / remove listing sources, default recipient / cc for listing reports, clear listing reports。"
+description: "加拿大房产的地址、HouseSigma / Realtor.ca 房源链接或 MLS® 编号（如 W12345678、R8765432）直接给出即可使用，不必加意图词；带上 report、property report、listing brief、summary、compare、报告、房源简报、汇总、对比等意图词同样触发；意图不明确时先问一句是否要做房源简报。到已配置的房地产来源核对同一套房源，生成以房源为主体、中英双语可切换的单文件 HTML 简报，经用户确认后以 HTML 作邮件附件发出（优先 Muse 自己的 @muse.ai 邮箱，其次已连接的邮箱）；同一份另导出同名 PDF 仅在聊天里预览（聊天只挂 PDF 一个文件）。也用于房源设置与清理（无需房源输入）：查看房源设置、查看或增删房源来源网站、设置或清除房源简报默认收件人与默认抄送、清理房源报告；listing report settings, list / add / remove listing sources, default recipient / cc for listing reports, clear listing reports。"
 category: "Work and knowledge"
 include_in_prompt: false

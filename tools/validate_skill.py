@@ -165,6 +165,9 @@ def validate_folder(folder, label, expect_name=None):
     check(len(bare_cmds) >= 3 and all(bare_cmds),
           "%s every script command in SKILL.md changes into the skill dir first" % label, bare_cmds)
     check("授权提示" in s and "点「允许」" in s, "%s SKILL.md tells the user to approve Muse's send-permission prompt" % label)
+    check("`@muse.ai`" in s and "Muse Mail" in s and "设置你的邮箱地址" in s and "set up your email address" in s
+          and "设置 → 连接器" in s and "未连接邮箱" not in s,
+          "%s SKILL.md sends via Muse's own @muse.ai address first and, when unavailable, offers Muse Mail setup or a connected mailbox with guidance" % label)
     check("一个详情页只读一次" in s, "%s SKILL.md says read each detail page once" % label)
     check("登录求助串行合并" in s and "只发一条合并提示" in s, "%s SKILL.md serialises/merges login prompts across sources" % label)
     check("## 进度反馈" in s and "4 步计划" in s and "每进入一步先发一行进度" in s and "空等" in s,
