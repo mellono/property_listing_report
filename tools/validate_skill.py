@@ -165,9 +165,14 @@ def validate_folder(folder, label, expect_name=None):
     check(len(bare_cmds) >= 3 and all(bare_cmds),
           "%s every script command in SKILL.md changes into the skill dir first" % label, bare_cmds)
     check("授权提示" in s and "点「允许」" in s, "%s SKILL.md tells the user to approve Muse's send-permission prompt" % label)
-    check("`@muse.ai`" in s and "Muse Mail" in s and "设置你的邮箱地址" in s and "set up your email address" in s
-          and "设置 → 连接器" in s and "未连接邮箱" not in s,
-          "%s SKILL.md sends via Muse's own @muse.ai address first and, when unavailable, offers Muse Mail setup or a connected mailbox with guidance" % label)
+    check("`@muse.ai`" in s and "Muse Mail" in s and "muse-mail mailbox get" in s and "mailbox create" in s
+          and "三条路都没有" in s
+          and "设置 → 连接器" in s and "未连接邮箱" not in s
+          and "设置你的邮箱地址" not in s and "set up your email address" not in s,
+          "%s SKILL.md sends via Muse's own @muse.ai address first and, when unavailable, offers to create Muse Mail in place (mailbox get / create) instead of pointing to app setup, with connector fallback" % label)
+    check("不主动安排退信检查" in s and "不设定时提醒" in s and "不建定时任务" in s
+          and "用 Muse 提醒" not in s and "2 分钟后的单次复查" not in s and "发送前记下发送时刻" not in s,
+          "%s SKILL.md sends-accepted report does not schedule any bounce recheck or reminder" % label)
     check("一个详情页只读一次" in s, "%s SKILL.md says read each detail page once" % label)
     check("合并登录提示" in s and "只发一条合并提示" in s and "任意时刻最多一条待处理登录提示" in s,
           "%s SKILL.md serialises/merges login prompts across sources" % label)
@@ -306,6 +311,12 @@ def validate_folder(folder, label, expect_name=None):
     check("没有域词" in trb_doc and "格式不对" in trb_doc and "更新技能包会整体覆盖重置" in trb_doc
           and "不回报、不提示" in trb_doc and "没有可清理的房源报告" in trb_doc and "至少保留 1 个" in trb_doc,
           "%s references/troubleshooting.md covers settings domain anchoring, email validation, update reset and silent auto-cleanup" % label)
+    check("不主动安排退信检查" in trb_doc and "只认与本次发送对得上的退信" in trb_doc and "对不上则忽略" in trb_doc
+          and "用户反馈没收到" in trb_doc,
+          "%s references/troubleshooting.md keeps bounce handling passive (only on encounter or user report) with matching rules" % label)
+    check("muse-mail mailbox create" in trb_doc and "内置邮件工具都没有" in trb_doc
+          and "经用户确认" in trb_doc and "设置你的邮箱地址" not in trb_doc,
+          "%s references/troubleshooting.md offers in-place Muse Mail creation after user-confirmed handle/name, not app setup guidance" % label)
     check("300KB" not in s and "600KB" not in s and "300 KB" not in s,
           "%s SKILL.md has no stale 300KB/600KB limits" % label)
     doc = s + "\n" + "\n".join(refs.values())
