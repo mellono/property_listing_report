@@ -32,13 +32,13 @@ property_listing_report/                  # 这是 Muse 识别的技能文件夹
 ```yaml
 name: property_listing_report
 title: "房源简报 · Property Listing Brief"
-description: "加拿大房产的地址、HouseSigma / Realtor.ca 房源链接或 MLS® 编号……任一意图词时使用：……"
+description: "加拿大房产的地址、HouseSigma / Realtor.ca 房源链接或 MLS® 编号……直接给出即可使用，不必加意图词；……意图不明确时先问一句是否要做房源简报……"
 category: "Work and knowledge"
 include_in_prompt: false
 ```
 
 - `name` 必须与文件夹名一致（小写字母、数字、下划线）。
-- `description` 是 Muse 判断「这句话该不该用这个技能」的唯一依据，所以里面写清了房源输入（地址 / 链接 / MLS® 编号）、中英文意图词（report、brief、summary、compare、报告、简报、汇总、对比……）和产出（双语单文件 HTML 简报 + 同名 PDF 聊天预览 + 确认后以 HTML 作邮件附件）。
+- `description` 是 Muse 判断「这句话该不该用这个技能」的唯一依据，所以里面写清了房源输入（地址 / 链接 / MLS® 编号）**直接给出即可使用、不必加意图词**，中英文意图词（report、brief、summary、compare、报告、简报、汇总、对比……）同样触发，意图不明确时先反问是否要做简报，以及产出（双语单文件 HTML 简报 + 同名 PDF 聊天预览 + 确认后以 HTML 作邮件附件）。
 - `include_in_prompt: false`：不把该技能常驻每次对话的技能清单，由 Muse 按 `description` 检索命中（社区手册建议的默认值，省上下文）。若你发现触发不够及时，可改成 `true` 让它每次对话都列在清单里。
 
 ## 报告是什么样
@@ -94,20 +94,21 @@ include_in_prompt: false
 
 ## 触发方式（中英文皆可）
 
-**房源输入**（三选一）+ **意图词**（任一）：
+**房源输入**（地址 / 房源链接 / MLS® 编号，任一）即可，**不必加意图词**。
 
 - 输入：一个加拿大地址；或 HouseSigma / Realtor.ca 房源链接（`housesigma.com/.../home/<id>/`、`realtor.ca/real-estate/<数字>/...`）；或一个 **MLS® 编号**（`W12345678`、`R8765432`、`MLS# W12345678`、`Listing # W12345678`，大小写不限）
-- 意图词：房源简报、简报、报告、汇总、总结、介绍、查一下、看看这个房子；比较、对比（同样触发，但产出不是对照表）；listing brief、property report、report、summary、brief、overview、look up；英文 `compare` 也触发
-- 只给一个 MLS® 编号不写意图词也能触发（编号已唯一指代一套挂牌）
+- 带意图词（房源简报、简报、报告、汇总、总结、介绍、查一下、看看这个房子；比较、对比——同样触发，但产出不是对照表；listing brief、property report、report、summary、brief、overview、look up；`compare` 也触发）→ 直接开工
+- 只给房源、没带意图词 → 语境明确（接着房源话题、或正在做房源报告）直接开工；拿不准先反问一句「要我做一份房源简报吗？」，回「要 / yes」再开工
 
 例子：
 
+> **4010 - 4670 Assembly Way, Burnaby, BC**
 > 帮我查 **4010 - 4670 Assembly Way, Burnaby, BC**，做一份房源简报
-> **W12345678** 帮我整理一下，发我邮箱
+> **W12345678**
 > Compare HouseSigma and Realtor.ca for **MLS# R8765432** — send me the brief
-> https://www.realtor.ca/real-estate/27483917/... report pls
+> https://www.realtor.ca/real-estate/27483917/...
 
-只给地址、完全没提报告意图（比如只问邮编）不会启动流程，正常回答，最多问一句要不要做简报。
+只问邮编、学区这类纯问答不会启动流程，正常回答。
 
 ## 报告语言（中英双语，一键切换）
 
