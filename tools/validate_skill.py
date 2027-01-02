@@ -169,7 +169,47 @@ def validate_folder(folder, label, expect_name=None):
           and "设置 → 连接器" in s and "未连接邮箱" not in s,
           "%s SKILL.md sends via Muse's own @muse.ai address first and, when unavailable, offers Muse Mail setup or a connected mailbox with guidance" % label)
     check("一个详情页只读一次" in s, "%s SKILL.md says read each detail page once" % label)
-    check("登录求助串行合并" in s and "只发一条合并提示" in s, "%s SKILL.md serialises/merges login prompts across sources" % label)
+    check("合并登录提示" in s and "只发一条合并提示" in s and "任意时刻最多一条待处理登录提示" in s,
+          "%s SKILL.md serialises/merges login prompts across sources" % label)
+    check("时间盒" in s and "登录墙按 1.0 发提示等用户，其余降级" in s and "停止重试并降级" not in s,
+          "%s SKILL.md timebox sends login walls to the 1.0 prompt instead of downgrading straight away, and downgrades other blocks" % label)
+    check("每个来源各发起一个浏览器任务" in s and "同一轮一起发出" in s and "browser.spawn_task" in s
+          and "同时打开各来源，不串行等待" not in s and "不要只用一个任务逐站串着开" in s
+          and "每个来源在自己的任务里打开详情页并读取" in s,
+          "%s SKILL.md dispatches one browser task per source in the same turn (parallel), not one after another" % label)
+    check("以云浏览器页面为准" in s and "各来源都由自己的浏览器任务在云浏览器里打开并读取" in s
+          and "判读一律以打开的页面为准" in s and "不用搜索结果、搜索摘录或纯文本抓取" in s
+          and "`browser.open`" in s and "也不凭它们认定有没有登录墙" in s and "停在要登录的这页" in s,
+          "%s SKILL.md reads each source in the cloud browser and never judges a login wall from search snippets or plain-text fetches" % label)
+    check("发提示前，要用户操作的页必须在窗口里" in s and "切到窗口当前页" in s and "不是别的来源" in s
+          and "显示 `(Agreement required)` 的打码页" in s and "先打开、切好再发提示" in s
+          and "点名是哪一站的页面" not in s,
+          "%s SKILL.md requires the login or agreement page to be the active page in the browser window before prompting" % label)
+    check("这页要登录才能看全（HouseSigma）" in s and "点 HouseSigma 那张浏览器卡片下方的按钮" in s
+          and "窗口里已经停在要登录的这页" in s
+          and "下方模板以 HouseSigma 为例；把「HouseSigma」换成实际要登录的那一站，卡片名一并换" in s
+          and "只有一站时，第 1 条写它那张浏览器卡片" in s
+          and "点任一浏览器卡片下方的按钮" in s,
+          "%s SKILL.md names the site and its browser card in the login prompt, says the window already shows the page to sign in on, marks HouseSigma as the example to substitute, and names either card when several sources need a login" % label)
+    check("哪些站点、哪些字段需要登录或同意协议见 `references/sources.md`" in s
+          and "各站触发字段见 `references/sources.md`" in s
+          and "下方模板以 HouseSigma 为例；把「HouseSigma」换成实际出现协议门的站，卡片名一并换" in s
+          and "HouseSigma 的挂牌历史与 Realtor.ca 的部分资料需登录后才完整" not in s
+          and "（HouseSigma 历史、估值等）" not in s,
+          "%s SKILL.md keeps site-specific login/agreement facts in references/sources.md and uses HouseSigma only as a marked example" % label)
+    check("用完就关页" in s and "复用已开的页" in s and "读完、抽完字段就关掉它的页" in s and "不留本轮打开的页" in s
+          and "多轮任务也不累积" in s and "关页不影响" in s and "开着不关" not in s,
+          "%s SKILL.md closes each source page after reading and leaves no tabs from the run behind (reuse open pages, keep login/agreement page only until re-read)" % label)
+    check("窗口里已经停在要同意协议的这页" in s and "也不直接记未获取" in s
+          and "不同意或没法同意（看不见协议或没有同意按钮）就回我一句" in s and "说看不见协议或没有同意按钮" in s
+          and "先登录，登录后再看协议并选择" in s and "点浏览器卡片下方的按钮打开窗口（「打开浏览器」" not in s,
+          "%s SKILL.md agreement prompt names the HouseSigma card, says the window already shows the agreement page, never gives up without asking, and orders login before the agreement when merged" % label)
+    check("拒绝写「用户未同意协议」" in s and "其余写「需同意协议」" in s and "都记「未获取（需同意协议）」" in s
+          and "需同意协议，未获取" not in s and "需登录查看，未获取" not in s
+          and "未获取（需登录）" in s and "未获取（需同意协议）" in s,
+          "%s SKILL.md records agreement outcomes in the caveats (declined vs unanswered), uses the placeholder-spec not-retrieved wording, and never silently drops masked fields" % label)
+    check("回确认词且控制权已交还" in s and "只回确认词、还没交还的，按「接管与交还」提醒一次" in s,
+          "%s SKILL.md only re-reads after control is actually handed back, and reminds the user once if they replied without clicking Done or closing the window" % label)
     check("## 进度反馈" in s and "不编号" in s and "每进入一步先发一行进度" in s and "不用「1/4」" in s and "空等" in s
           and "4 步计划" not in s and "1/4 正在检索" not in s,
           "%s SKILL.md shows an unnumbered plan and one-line progress updates without step numbering" % label)
@@ -188,7 +228,7 @@ def validate_folder(folder, label, expect_name=None):
           "%s SKILL.md describes the browser card button as 打开浏览器 -> 打开预览 (same cloud browser), without inventing a fixed second button" % label)
     check("登完点「Done」把控制权交还给我" in s and "点好后点「Done」交还控制（直接关掉窗口也行）" in s
           and "交还控制权" in s and "不是停止任务" in s and "关掉预览窗口" in s
-          and "不重复催" in s and "停止控制浏览器" not in s,
+          and "不重复催" in s and "只在聊天里回「好了」不算交还" in s and "停止控制浏览器" not in s,
           "%s SKILL.md tells users to click Done (or close the viewer) to hand browser control back, not as a stop-task button, in both the login and agreement prompts" % label)
     check("以 Muse 设置的语言为准" in s and "设为其他任何语言就全程英文" in s and "只听用户明确提出的换语言要求" in s
           and "为打字方便发英文" in s and "仍回中文" in s
@@ -245,8 +285,22 @@ def validate_folder(folder, label, expect_name=None):
           "%s references/troubleshooting.md keeps HTML path / PDF self-check results out of user-facing replies" % label)
     check("打开浏览器" in trb_doc and "打开预览" in trb_doc and "同一个" in trb_doc,
           "%s references/troubleshooting.md explains 打开浏览器 / 打开预览 are the same cloud browser at different stages" % label)
-    check("Done" in trb_doc and "交还" in trb_doc and "不是停止任务" in trb_doc and "只等待" in trb_doc,
-          "%s references/troubleshooting.md explains Done hands browser control back (not stop task) and that skipping it leaves Muse waiting" % label)
+    check("Done" in trb_doc and "交还" in trb_doc and "不是停止任务" in trb_doc and "只等待" in trb_doc
+          and "只在聊天里回「好了」不算交还" in trb_doc,
+          "%s references/troubleshooting.md explains Done hands browser control back (not stop task), that a chat reply alone is not enough, and that skipping it leaves Muse waiting" % label)
+    check("打开浏览器却只看到别的站" in trb_doc and "切到窗口当前页" in trb_doc and "先把该页打开并切到前台再发提示" in trb_doc
+          and "`browser.open`" in trb_doc,
+          "%s references/troubleshooting.md covers 'login prompt for one site but the browser shows another site' (open/activate the right page before prompting)" % label)
+    check("窗口里已停在要登录的这页" in trb_doc and "各站要登录的页都已在云浏览器里打开" in trb_doc,
+          "%s references/troubleshooting.md says the login page is already open in the window when the prompt goes out" % label)
+    check("很多旧标签页" in trb_doc and "用完就关页" in trb_doc and "同一房源复用已开的页" in trb_doc and "关页不影响登录态" in trb_doc,
+          "%s references/troubleshooting.md covers leftover browser tabs across runs and says to close pages after reading" % label)
+    check("也不直接记未获取" in trb_doc and "点 HouseSigma 那张浏览器卡片" in trb_doc and "说看不见协议 / 没有同意按钮" in trb_doc,
+          "%s references/troubleshooting.md agreement row requires naming the card, an active agreement page and never giving up without asking" % label)
+    check("也不直接记未获取" in src_doc and "先把该页切到窗口前台" in src_doc and "读完关页" in src_doc
+          and "按 `SKILL.md` 1.0" in src_doc and "HouseSigma 的过往记录（Listing History / Price Changes）、估值等会出现" in src_doc
+          and "部分资料需登录后才完整" in src_doc and "提示写 HouseSigma、点 HouseSigma 那张浏览器卡片" in src_doc,
+          "%s references/sources.md holds per-site login/agreement triggers and field outcomes and points to SKILL.md 1.0 for the flow" % label)
     check("以 Muse 设置的语言为准" in trb_doc and "不触发换语言" in trb_doc and "为打字方便发英文" in trb_doc,
           "%s references/troubleshooting.md keeps dialogue/report language on Muse's setting unless the user asks to switch (English typing does not)" % label)
     check("没有域词" in trb_doc and "格式不对" in trb_doc and "更新技能包会整体覆盖重置" in trb_doc
@@ -255,6 +309,10 @@ def validate_folder(folder, label, expect_name=None):
     check("300KB" not in s and "600KB" not in s and "300 KB" not in s,
           "%s SKILL.md has no stale 300KB/600KB limits" % label)
     doc = s + "\n" + "\n".join(refs.values())
+    check("需登录查看，未获取" not in doc and "需同意协议，未获取" not in doc
+          and all("未获取（需登录）" in d and "未获取（需同意协议）" in d for d in (s, src_doc, trb_doc, spec_doc))
+          and "Not retrieved (sign-in required)" in spec_doc and "Not retrieved (agreement required)" in spec_doc,
+          "%s skill docs use the placeholder-spec not-retrieved wording everywhere (no legacy 需登录查看，未获取 / 需同意协议，未获取)" % label)
 
     # ---------- build_report.py (static) ----------
     bs = read_text(os.path.join(folder, "scripts", "build_report.py"))
@@ -290,6 +348,10 @@ def validate_folder(folder, label, expect_name=None):
           "%s build_report.py enforces one remaining source, rejects duplicate domains and notes config-only writes" % label)
     check("os.replace" in bs and "json.load(fh) != cfg" in bs,
           "%s build_report.py writes config.json atomically and re-reads it to verify the JSON" % label)
+    check("Not retrieved (sign-in required)" in bs and "Not retrieved (agreement required)" in bs,
+          "%s build_report.py --schema hint names both English not-retrieved wordings from placeholder-spec" % label)
+    check("HIST_EVENT 用了旧写法" in bs and "未获取文案只写在 HIST_EVENT" in bs,
+          "%s build_report.py rejects legacy not-retrieved wording in HISTORY_ROWS" % label)
 
     # ---------- fetch_photo.py (static) ----------
     fs = read_text(os.path.join(folder, "scripts", "fetch_photo.py"))
@@ -575,6 +637,11 @@ def selftest_build(skill_dir, label, tpl):
             check("field_pairs" in schema and "defaults" in schema and "hints" in schema
                   and len(schema.get("hints", {})) >= 35,
                   "%s build_report.py --schema gives pairs, defaults and hints" % label)
+            he_hint = schema.get("hints", {}).get("HIST_EVENT", "")
+            check("未获取（需登录）" in he_hint and "未获取（需同意协议）" in he_hint
+                  and "Not retrieved (sign-in required)" in he_hint and "Not retrieved (agreement required)" in he_hint
+                  and "需登录查看" not in he_hint and "需同意协议，未获取" not in he_hint,
+                  "%s build_report.py --schema HIST_EVENT hint lists both not-retrieved wordings from placeholder-spec" % label)
         except Exception as exc:  # noqa: BLE001
             check(False, "%s build_report.py --schema is valid JSON" % label, exc)
 
@@ -642,6 +709,28 @@ def selftest_build(skill_dir, label, tpl):
         bad5["fields"]["BADGE_META_ZH"] = "MLS® W12345678 · 3 处来源核验"
         rc, _ = run([write_json("bad5.json", bad5), "--out", os.path.join(tmp, "bad5.html")])
         check(rc != 0, "%s build_report.py rejects a badge source count that disagrees with SOURCE_ROWS" % label)
+
+        # legacy not-retrieved wording rejected; canonical wording + — accepted
+        bad6 = json.loads(json.dumps(data))
+        for row in bad6["repeats"]["HISTORY_ROWS"]:
+            row["HIST_EVENT_ZH"] = "需同意协议，未获取"
+            row["HIST_EVENT_EN"] = "Not retrieved (agreement required)"
+        rc, out = run([write_json("bad6.json", bad6), "--out", os.path.join(tmp, "bad6.html")])
+        check(rc != 0 and "旧写法" in out, "%s build_report.py rejects legacy not-retrieved wording in HIST_EVENT" % label)
+
+        bad7 = json.loads(json.dumps(data))
+        bad7["repeats"]["HISTORY_ROWS"][0]["HIST_PRICE"] = "需同意协议，未获取"
+        rc, out = run([write_json("bad7.json", bad7), "--out", os.path.join(tmp, "bad7.html")])
+        check(rc != 0 and "不可得时写 —" in out, "%s build_report.py rejects not-retrieved wording in HIST_PRICE / HIST_DATE (must be —)" % label)
+
+        okw = json.loads(json.dumps(data))
+        for row in okw["repeats"]["HISTORY_ROWS"]:
+            row["HIST_DATE"] = "—"
+            row["HIST_EVENT_ZH"] = "未获取（需同意协议）"
+            row["HIST_EVENT_EN"] = "Not retrieved (agreement required)"
+            row["HIST_PRICE"] = "—"
+        rc, msg = run([write_json("okword.json", okw), "--out", os.path.join(tmp, "okword.html")])
+        check(rc == 0, "%s build_report.py accepts the canonical not-retrieved wording and — placeholders" % label, msg[:200] if rc else "")
 
         # money token mismatch is a WARN, not a failure
         warn_data = json.loads(json.dumps(data))

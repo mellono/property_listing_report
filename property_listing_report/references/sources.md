@@ -1,6 +1,6 @@
 # 来源检索与字段表
 
-`SKILL.md` 第 0、1、2 步的细则：各来源的 URL 形态、搜索方式、页面字段位置与口径，以及各来源通用的同构字段表。新增来源时照这里的格式补一节。
+`SKILL.md` 第 0、1、2 步的细则：各来源的 URL 形态、搜索方式、哪些字段需登录或协议、页面字段位置与口径，以及各来源通用的同构字段表。新增来源时照这里的格式补一节。
 
 ## 1. HouseSigma（housesigma.com）
 
@@ -14,8 +14,8 @@
    - 页首：图片轮播（第 1 张常是社区航拍或带地名标注的概览图，第 2 张常是户型图，之后才是室内实景——封面照按第 5 节挑，不直接用第 1 张）、`Unit 307 - 2901 Example Avenue`、社区与城市、物业类型行（`Common Element Condo`）、`Listed for: $…`、`Listed in Nov 2026`、`X Bedrooms`（可为 `3+1`）、`X Bathrooms`、`1 Garage`。
    - **Key facts**：`Tax: $… / <年份>`、`Property Type`、`Maintenance: $…/month`、`Included Utility`、`Building Age`（可为 `-`）、`Size`（区间，如 `800-899 feet²`）、`Parking`、`Locker`、`Basement`、`Listing #`、`Data Source`（如 PROPTX）、`Listing Brokerage`、`Days on Market`、`Property Days on Market`（累计在市天数，含此前终止或过期的挂牌，通常远大于前者）、`Status Change`、`Listed on`、`Updated on`。
    - **Listing History / Price Changes**：`Date Start / Date End / Price / Event / Listing ID`；Event 为 For Sale / Sold / Leased / Terminated / Expired；`Price Changes (n)` 单独计数。两种打码：
-      - 未登录：`(Sign-in required)` 或金额 `***` → 按 `SKILL.md` 1.0 节请用户登录；用户接管后登完点「Done」（或关掉窗口）交还控制再重读。
-      - `(Agreement required)`：协议门，不是登录门。不绕过、不代点，请用户本人在受控窗口看协议并选同意或拒绝（点「Done」或关掉窗口交还控制）；同意后重读页面，该行照常抽取；拒绝、久不回或未处理 → 该行记 null，价格写「需同意协议，未获取」，Event 文字能看清就照实记，注意事项写明「HouseSigma 过往记录需同意协议后可见」（用户明确拒绝的写「用户未同意协议」）。
+      - 需登录：挂牌历史等字段未登录时显示 `(Sign-in required)` 或金额 `***` → 先把该页切到窗口前台，按 `SKILL.md` 1.0 请用户登录（提示写 HouseSigma、点 HouseSigma 那张浏览器卡片，窗口停在要登录的这页）；用户接管后登完点「Done」（或关掉窗口）交还控制再重读，读完关页；未登录字段记「未获取（需登录）」，公开字段照常。
+      - `(Agreement required)`：协议门，不是登录门；HouseSigma 的过往记录（Listing History / Price Changes）、估值等会出现。不绕过、不代点、也不直接记未获取；先把该页切到窗口前台，按 `SKILL.md` 1.0 协议门请用户本人在受控窗口看协议并选同意或拒绝（提示写 HouseSigma、点 HouseSigma 那张浏览器卡片；点「Done」或关掉窗口交还控制）；同意后重读页面，该行照常抽取；拒绝、说看不见协议 / 没有同意按钮、久不回或未处理 → 该行日期与价格写 `—`，事件能看清 Event 原文就照实记、否则写「未获取（需同意协议）」，注意事项写明「HouseSigma 过往记录需同意协议后可见」（用户明确拒绝的写「用户未同意协议」）。
      - 登录后确实读到的历史记录，备注标注「HouseSigma 登录后可见，抓取于 …」。
    - **Home Value**：`SigmaEstimate`、`Estimated Rent`、`Rental Yield`、`Rental DOM`。值为 `Insufficient data` → 写「数据不足」，不自行估算、不去别处补数。
    - **Assessment History**：有则取最近 1–2 年核实地税，不单独成节；没有就跳过。
@@ -35,6 +35,7 @@
    - **Price and Sale History**：有则列（日期 / 状态 / 价格）；新挂牌常无此块，没有就跳过，不臆造调价记录。
    - 页尾：`Data provided by: <区域地产局>`（如 TRREB）。
 4. 口径：`Time on REALTOR.ca` 与 HouseSigma 的 `Days on Market` 同为挂牌天数；`Annual Property Taxes` 不带年份；管理费精确到分（HouseSigma 取整到元）；无平台估值字段 → 记 null，不补。
+5. 需登录：部分资料需登录后才完整；遇到登录墙按 `SKILL.md` 1.0 处理（提示写 Realtor.ca、点 Realtor.ca 那张浏览器卡片），未登录字段记「未获取（需登录）」，读完关页。
 
 ## 3. 多来源通用失败与冲突处理
 
@@ -42,6 +43,7 @@
 - 验证码、区域限制、登录后仍未解开的登录墙 → 最多重试 2 次，仍失败标记「该来源需人工查看」（注明原因），严禁绕过；已读到的公开字段照常抽取。
 - 同一地址命中多条（同楼不同单元、已售与在售并存）→ 优先在售且地址 / 单元号完全一致（或 MLS® 一致）的那条；仍有多个候选 → 列 2–3 个给用户选。
 - 只有 1 个来源成功 → 照常出完整简报；全部来源失败 → 如实说明各来源原因，不生成报告、不编数据。
+- 登录墙与协议门的处理流程（提示、等待交还控制、重读、降级）见 `SKILL.md` 1.0；各站哪些字段会触发见 §1、§2。
 
 ## 4. 同构字段表（第 2 步）
 
@@ -64,7 +66,7 @@
 | `brokerage` | 挂牌经纪公司 | Listing Brokerage / 页面署名 |
 | `estimate` | 平台估值，注明「AI 估算，仅供参考」；`Insufficient data` 写「数据不足」，不得估算替代 | SigmaEstimate |
 | `price_per_sqft` | 有精确面积时计算（挂牌价 ÷ 面积），备注写「计算值」；区间面积不计算 | — |
-| `price_history[]` | 上架 / 调价 / 成交：日期、事件、价格、来源；需登录的记「未获取（需登录）」；`(Agreement required)` 记「需同意协议，未获取」 | Listing History / Price and Sale History |
+| `price_history[]` | 上架 / 调价 / 成交：日期、事件、价格、来源；需登录的记「未获取（需登录）」，`(Agreement required)` 记「未获取（需同意协议）」；日期或价格未知写 `—` | Listing History / Price and Sale History |
 | `features` | 2–4 条页面明确写出的配置（车位、空调、壁炉、Basement、翻新等），不带形容词 | Details / Features / Key facts |
 | `cover_photo` | 能反映房屋本身面貌的横版挂牌照片：室内实景（客厅/起居室、厨房、卧室等）或整栋/单元外观；不含航拍、社区鸟瞰或带地名标注的概览图、地图、户型图、Logo、人物照。记录来源站名、内容（室内/外观）与图片直链或截图文件；多来源都有合格照片时优先 Realtor.ca 图库小图（常见 85–170KB，免压缩） | HouseSigma 图库第 1 张之后的合格照片 / Realtor.ca 图片网格第一张合格照片 |
 

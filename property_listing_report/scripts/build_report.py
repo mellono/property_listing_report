@@ -134,7 +134,7 @@ HINTS = {
     "FACT_VALUE": "基准值（成对）；年份或口径用括号附在数字后",
     "HIGHLIGHT": "一句可核验事实，带数字（成对）",
     "HIST_DATE": "YYYY-MM-DD，时间倒序；不可得写 —（单值）",
-    "HIST_EVENT": "事件；未获取写 未获取（需同意协议）/ Not retrieved (agreement required)（成对）",
+    "HIST_EVENT": "事件；未获取写 未获取（需登录）/ Not retrieved (sign-in required) 或 未获取（需同意协议）/ Not retrieved (agreement required)（成对）",
     "HIST_PRICE": "单值金额；调价 $949,000 → $899,900；未知 —（单值）",
     "HIST_SOURCE": "只写来源名，多个用 ` · ` 连接（成对）",
     "VALU_SOURCE": "如 HouseSigma · SigmaEstimate（单值）",
@@ -575,6 +575,22 @@ def post_checks(out, data, fails, warns):
     m = re.search(r"verified across\s+(\d+)\s+source", str(fields.get("BADGE_META_EN", "")), re.I)
     if m and int(m.group(1)) != src_n:
         fails.append("BADGE_META_EN 写 %s sources，但 SOURCE_ROWS 有 %d 条" % (m.group(1), src_n))
+
+    for i, row in enumerate(repeats.get("HISTORY_ROWS") or [], 1):
+        if not isinstance(row, dict):
+            continue
+        ev = "%s\n%s" % (row.get("HIST_EVENT_ZH", ""), row.get("HIST_EVENT_EN", ""))
+        if "需登录查看" in ev or "需同意协议，未获取" in ev:
+            fails.append(
+                "repeats.HISTORY_ROWS[%d] 的 HIST_EVENT 用了旧写法：未获取写「未获取（需登录）」或「未获取（需同意协议）」"
+                "（英文 Not retrieved (sign-in required) / Not retrieved (agreement required)）" % i
+            )
+        for col in ("HIST_DATE", "HIST_PRICE"):
+            val = str(row.get(col, ""))
+            if "未获取" in val or "需登录" in val or "需同意协议" in val:
+                fails.append(
+                    "repeats.HISTORY_ROWS[%d].%s 不可得时写 —，不写未获取文案（未获取文案只写在 HIST_EVENT）" % (i, col)
+                )
 
     for row in repeats.get("SOURCE_ROWS") or []:
         if isinstance(row, dict):

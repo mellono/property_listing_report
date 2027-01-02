@@ -77,7 +77,7 @@ cd "<技能目录>" && python3 scripts/fetch_photo.py <图片直链或本地截�
 |---|---|---|
 | `FACT_ROWS` | 6–14（建议 8–12） | `FACT_LABEL_ZH` / `FACT_LABEL_EN`、`FACT_VALUE_ZH` / `FACT_VALUE_EN`（字段名与基准值；年份 / 口径用括号附在数字后） |
 | `HIGHLIGHTS` | 3–5 | `HIGHLIGHT_ZH` / `HIGHLIGHT_EN`（一句可核验事实，带数字） |
-| `HISTORY_ROWS` | 1–6 | `HIST_DATE`（`YYYY-MM-DD`，时间倒序；不可得写 `—`）、`HIST_EVENT_ZH` / `HIST_EVENT_EN`（未获取写 `未获取（需同意协议）` / `Not retrieved (agreement required)`）、`HIST_PRICE`（单值金额；调价 `$949,000 → $899,900`；未知 `—`）、`HIST_SOURCE_ZH` / `HIST_SOURCE_EN`（只写来源名，多来源 ` · ` 连接，不加括号说明） |
+| `HISTORY_ROWS` | 1–6 | `HIST_DATE`（`YYYY-MM-DD`，时间倒序；不可得写 `—`）、`HIST_EVENT_ZH` / `HIST_EVENT_EN`（未获取写 `未获取（需登录）` / `Not retrieved (sign-in required)` 或 `未获取（需同意协议）` / `Not retrieved (agreement required)`；能看清事件原文就照实记）、`HIST_PRICE`（单值金额；调价 `$949,000 → $899,900`；未知 `—`）、`HIST_SOURCE_ZH` / `HIST_SOURCE_EN`（只写来源名，多来源 ` · ` 连接，不加括号说明） |
 | `VALUATION_ROWS` | 1–3 | `VALU_SOURCE`（如 `HouseSigma · SigmaEstimate`）、`VALU_VALUE_ZH` / `VALU_VALUE_EN`（估值，或 `数据不足` / `Insufficient data`）、`VALU_NOTE_ZH` / `VALU_NOTE_EN`（`平台 AI 估算，仅供参考，不是评估价。` / `The platform's AI estimate — for reference only, not an appraisal.`） |
 | `SOURCE_ROWS` | = 实际来源数（1–20） | `SRC_NAME`（`HouseSigma`、`Realtor.ca`）、`SRC_FETCHED`（`YYYY-MM-DD HH:MM (UTC+8)`）、`SRC_ROLE_ZH` / `SRC_ROLE_EN`（该来源在本报告提供什么，一句）、`SRC_URL`（该来源详情页 http(s) 链接，href 与显示文字共用） |
 | `VERIFY_NOTES` | 0–4 | `VNOTE_ZH` / `VNOTE_EN`（差在哪、差多少、取了哪个；或未获取说明） |
