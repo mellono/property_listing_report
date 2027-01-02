@@ -170,9 +170,14 @@ def validate_folder(folder, label, expect_name=None):
           "%s SKILL.md sends via Muse's own @muse.ai address first and, when unavailable, offers Muse Mail setup or a connected mailbox with guidance" % label)
     check("一个详情页只读一次" in s, "%s SKILL.md says read each detail page once" % label)
     check("登录求助串行合并" in s and "只发一条合并提示" in s, "%s SKILL.md serialises/merges login prompts across sources" % label)
-    check("## 进度反馈" in s and "4 步计划" in s and "每进入一步先发一行进度" in s and "空等" in s,
-          "%s SKILL.md shows a 4-step plan and a one-line progress update per step (sidebar/assistant status)" % label)
+    check("## 进度反馈" in s and "不编号" in s and "每进入一步先发一行进度" in s and "不用「1/4」" in s and "空等" in s
+          and "4 步计划" not in s and "1/4 正在检索" not in s,
+          "%s SKILL.md shows an unnumbered plan and one-line progress updates without step numbering" % label)
     check("原生任务或计划工具" in s and "侧栏" in s, "%s SKILL.md syncs step status to Muse's native task/plan display" % label)
+    check("协议门由用户决定" in s and "不代点同意或拒绝" in s and "请用户本人看协议并选择" in s
+          and "你帮我点同意" in s and "不解读协议内容、不建议同意与否" in s
+          and "协议门不是登录门" not in s and "不请用户登录、不点同意" not in s,
+          "%s SKILL.md lets the user review the HouseSigma agreement in the controlled window and choose; the agent never clicks for them" % label)
     check("能反映房屋本身面貌" in s and "航拍" in s and "户型图" in s and "不盲取第一张" in s,
           "%s SKILL.md requires a photo that shows the home itself (skips aerial/floor-plan images)" % label)
     check("优先 Realtor.ca 图库照片" in s, "%s SKILL.md prefers Realtor.ca's small gallery photos" % label)
@@ -181,6 +186,10 @@ def validate_folder(folder, label, expect_name=None):
     check("muse.connector_search" in s and "muse.skill_search" in s, "%s SKILL.md names connector/skill search fallback" % label)
     check("「打开浏览器」" in s and "「打开预览」" in s and "点聊天里的「打开浏览器」" not in s and "点「控制浏览器」暂停我" not in s,
           "%s SKILL.md describes the browser card button as 打开浏览器 -> 打开预览 (same cloud browser), without inventing a fixed second button" % label)
+    check("登完点「Done」把控制权交还给我" in s and "点好后点「Done」交还控制（直接关掉窗口也行）" in s
+          and "交还控制权" in s and "不是停止任务" in s and "关掉预览窗口" in s
+          and "不重复催" in s and "停止控制浏览器" not in s,
+          "%s SKILL.md tells users to click Done (or close the viewer) to hand browser control back, not as a stop-task button, in both the login and agreement prompts" % label)
     check("以 Muse 设置的语言为准" in s and "设为其他任何语言就全程英文" in s and "只听用户明确提出的换语言要求" in s
           and "为打字方便发英文" in s and "仍回中文" in s
           and "跟随用户语言" not in s and "报告默认语言取本轮提问语言" not in s,
@@ -236,6 +245,8 @@ def validate_folder(folder, label, expect_name=None):
           "%s references/troubleshooting.md keeps HTML path / PDF self-check results out of user-facing replies" % label)
     check("打开浏览器" in trb_doc and "打开预览" in trb_doc and "同一个" in trb_doc,
           "%s references/troubleshooting.md explains 打开浏览器 / 打开预览 are the same cloud browser at different stages" % label)
+    check("Done" in trb_doc and "交还" in trb_doc and "不是停止任务" in trb_doc and "只等待" in trb_doc,
+          "%s references/troubleshooting.md explains Done hands browser control back (not stop task) and that skipping it leaves Muse waiting" % label)
     check("以 Muse 设置的语言为准" in trb_doc and "不触发换语言" in trb_doc and "为打字方便发英文" in trb_doc,
           "%s references/troubleshooting.md keeps dialogue/report language on Muse's setting unless the user asks to switch (English typing does not)" % label)
     check("没有域词" in trb_doc and "格式不对" in trb_doc and "更新技能包会整体覆盖重置" in trb_doc

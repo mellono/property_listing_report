@@ -14,8 +14,8 @@
    - 页首：图片轮播（第 1 张常是社区航拍或带地名标注的概览图，第 2 张常是户型图，之后才是室内实景——封面照按第 5 节挑，不直接用第 1 张）、`Unit 307 - 2901 Example Avenue`、社区与城市、物业类型行（`Common Element Condo`）、`Listed for: $…`、`Listed in Nov 2026`、`X Bedrooms`（可为 `3+1`）、`X Bathrooms`、`1 Garage`。
    - **Key facts**：`Tax: $… / <年份>`、`Property Type`、`Maintenance: $…/month`、`Included Utility`、`Building Age`（可为 `-`）、`Size`（区间，如 `800-899 feet²`）、`Parking`、`Locker`、`Basement`、`Listing #`、`Data Source`（如 PROPTX）、`Listing Brokerage`、`Days on Market`、`Property Days on Market`（累计在市天数，含此前终止或过期的挂牌，通常远大于前者）、`Status Change`、`Listed on`、`Updated on`。
    - **Listing History / Price Changes**：`Date Start / Date End / Price / Event / Listing ID`；Event 为 For Sale / Sold / Leased / Terminated / Expired；`Price Changes (n)` 单独计数。两种打码：
-     - 未登录：`(Sign-in required)` 或金额 `***` → 按 `SKILL.md` 1.0 节请用户登录。
-     - `(Agreement required)`：协议门。不请用户登录、不点同意、不绕过；该行记 null，价格写「需同意协议，未获取」，Event 文字能看清就照实记，注意事项写明「HouseSigma 过往记录需同意协议后可见」。
+      - 未登录：`(Sign-in required)` 或金额 `***` → 按 `SKILL.md` 1.0 节请用户登录；用户接管后登完点「Done」（或关掉窗口）交还控制再重读。
+      - `(Agreement required)`：协议门，不是登录门。不绕过、不代点，请用户本人在受控窗口看协议并选同意或拒绝（点「Done」或关掉窗口交还控制）；同意后重读页面，该行照常抽取；拒绝、久不回或未处理 → 该行记 null，价格写「需同意协议，未获取」，Event 文字能看清就照实记，注意事项写明「HouseSigma 过往记录需同意协议后可见」（用户明确拒绝的写「用户未同意协议」）。
      - 登录后确实读到的历史记录，备注标注「HouseSigma 登录后可见，抓取于 …」。
    - **Home Value**：`SigmaEstimate`、`Estimated Rent`、`Rental Yield`、`Rental DOM`。值为 `Insufficient data` → 写「数据不足」，不自行估算、不去别处补数。
    - **Assessment History**：有则取最近 1–2 年核实地税，不单独成节；没有就跳过。
