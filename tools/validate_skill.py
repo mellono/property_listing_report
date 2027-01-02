@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 import urllib.parse
@@ -121,11 +122,12 @@ def validate_folder(folder, label, expect_name=None):
     check(y.get("name") == base, "%s skill.yaml name == folder name" % label, y.get("name"))
     check(isinstance(y.get("title"), str) and 2 <= len(y["title"]) <= 80, "%s title length ok" % label, len(y.get("title", "")))
     d = y.get("description", "")
-    check(isinstance(d, str) and 40 <= len(d) <= 300, "%s description length 40-300" % label, len(d))
+    check(isinstance(d, str) and 40 <= len(d) <= 1024, "%s description length 40-1024 (Muse cap 1024)" % label, len(d))
     check(len(y) == len(need), "%s skill.yaml has no unknown keys" % label, len(y))
     check(y.get("include_in_prompt") in (True, False), "%s include_in_prompt is boolean" % label, y.get("include_in_prompt"))
     check(y.get("include_in_prompt") is False, "%s include_in_prompt is false (not pinned into every prompt)" % label, y.get("include_in_prompt"))
-    for kw in ["地址", "房源链接", "MLS", "report", "brief", "summary", "报告", "简报"]:
+    for kw in ["地址", "房源链接", "MLS", "report", "brief", "summary", "报告", "简报",
+               "房源设置", "默认收件人", "清理房源报告", "listing sources", "default recipient"]:
         check(kw in d, "%s description mentions trigger keyword %r" % (label, kw))
 
     # ---------- SKILL.md ----------
@@ -135,8 +137,8 @@ def validate_folder(folder, label, expect_name=None):
     check(lines[0].startswith("# ") and y["title"].split(" · ")[-1] in lines[0], "%s SKILL.md opens with # title" % label, lines[0])
     h2 = [l for l in lines if l.startswith("## ")]
     check(len(h2) >= 3, "%s SKILL.md has >=3 level-2 sections" % label, len(h2))
-    check(40 <= len(lines) <= 200, "%s SKILL.md stays slim: 40-200 lines" % label, len(lines))
-    check(len(s.encode("utf-8")) <= 24 * 1024, "%s SKILL.md stays slim: <= 24 KB (was 44 KB; +PDF preview rule)" % label, round(len(s.encode("utf-8")) / 1024, 1))
+    check(40 <= len(lines) <= 260, "%s SKILL.md stays slim: 40-260 lines" % label, len(lines))
+    check(len(s.encode("utf-8")) <= 32 * 1024, "%s SKILL.md stays slim: <= 32 KB (raised from 24 KB; settings & cleanup)" % label, round(len(s.encode("utf-8")) / 1024, 1))
     check(not re.search(r"[\u2460-\u2473]|[（(]\s*[1-9]\s*[)）]", s),
           "%s SKILL.md uses no circled or bracketed numbering" % label)
     bad = re.findall(r"\{\{|\}\}|\bTODO\b|\bFIXME\b|\bTBD\b|XXX", s)
@@ -189,6 +191,21 @@ def validate_folder(folder, label, expect_name=None):
     check("HTML 路径（文字写出）" not in s and "把 HTML 路径交给用户" not in s and "只给 HTML 路径" not in s
           and "属内部流程" in s and "不写进回复" in s and "不向用户汇报" in s,
           "%s SKILL.md keeps the HTML path and PDF self-check results internal (never shown to the user)" % label)
+    check("## 设置与清理（不生成报告）" in s and "域词" in s and "先问一句" in s and "不手改 `config.json`" in s,
+          "%s SKILL.md adds the settings & cleanup section with domain-word anchoring and script-only config writes" % label)
+    check(all(k in s for k in ["--config-show", "--set-recipient", "--set-cc", "--clear-recipient", "--clear-cc",
+                               "--add-site", "--remove-site", "--clean-reports"]),
+          "%s SKILL.md routes settings and cleanup through build_report.py flags" % label)
+    check("清理房源报告" in s and "已清理 N 份房源报告" in s and "没有可清理的房源报告" in s,
+          "%s SKILL.md defines the clear-reports command and its one-line result" % label)
+    check("至少保留 1 个" in s and "先加后删" in s and "按域名查重" in s and "超过 5 个" in s,
+          "%s SKILL.md keeps at least one source, dedupes by domain and warns past five sources" % label)
+    check("超过 30 天" in s and "静默" in s and "不回报" in s and "不提示" in s,
+          "%s SKILL.md auto-prunes reports older than 30 days silently (no user-facing notice)" % label)
+    check("打不开" in s and "更新技能包会重置" in s and "只写配置，不发信" in s,
+          "%s SKILL.md explains testing a new source before adding, settings reset on update, and config-only email writes" % label)
+    check("只改房源设置或清理房源报告" in s and "不进报告流程" in s,
+          "%s SKILL.md says settings/cleanup commands skip the report pipeline" % label)
     refs = {}
     for rp in ["references/sources.md", "references/placeholder-spec.md", "references/troubleshooting.md"]:
         refs[rp] = read_text(os.path.join(folder, rp))
@@ -218,6 +235,9 @@ def validate_folder(folder, label, expect_name=None):
           "%s references/troubleshooting.md explains 打开浏览器 / 打开预览 are the same cloud browser at different stages" % label)
     check("以 Muse 设置的语言为准" in trb_doc and "不触发换语言" in trb_doc and "为打字方便发英文" in trb_doc,
           "%s references/troubleshooting.md keeps dialogue/report language on Muse's setting unless the user asks to switch (English typing does not)" % label)
+    check("没有域词" in trb_doc and "格式不对" in trb_doc and "更新技能包会整体覆盖重置" in trb_doc
+          and "不回报、不提示" in trb_doc and "没有可清理的房源报告" in trb_doc and "至少保留 1 个" in trb_doc,
+          "%s references/troubleshooting.md covers settings domain anchoring, email validation, update reset and silent auto-cleanup" % label)
     check("300KB" not in s and "600KB" not in s and "300 KB" not in s,
           "%s SKILL.md has no stale 300KB/600KB limits" % label)
     doc = s + "\n" + "\n".join(refs.values())
@@ -233,7 +253,7 @@ def validate_folder(folder, label, expect_name=None):
                 mods.update(a.name.split(".")[0] for a in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module:
                 mods.add(node.module.split(".")[0])
-        allowed_mods = {"argparse", "base64", "datetime", "html", "json", "os", "re", "sys", "unicodedata"}
+        allowed_mods = {"argparse", "base64", "datetime", "html", "json", "os", "re", "sys", "time", "unicodedata"}
         check(mods <= allowed_mods, "%s build_report.py imports stdlib only" % label, sorted(mods - allowed_mods))
     except SyntaxError as exc:
         check(False, "%s build_report.py parses cleanly" % label, exc)
@@ -245,6 +265,17 @@ def validate_folder(folder, label, expect_name=None):
     check("property_listing_reports" in bs and "os.makedirs" in bs, "%s build_report.py writes to ~/workspace/property_listing_reports and creates it" % label)
     for needle in ["DEFAULT_STAT_LABELS", "DEFAULT_DISCLAIMER_ZH", "derive_slug", "collapse_pairs", "pair_money_warnings"]:
         check(needle in bs, "%s build_report.py provides %s" % (label, needle))
+    check("CONFIG_PATH" in bs and "RETENTION_DAYS = 30" in bs and "MAX_EMAILS = 3" in bs,
+          "%s build_report.py defines config path, 30-day retention and 3-email cap" % label)
+    for needle in ["--config-show", "--set-recipient", "--set-cc", "--clear-recipient", "--clear-cc",
+                   "--add-site", "--remove-site", "--clean-reports", "run_manage"]:
+        check(needle in bs, "%s build_report.py provides %s" % (label, needle))
+    check("prune_old_reports(out_path)" in bs and "def prune_old_reports" in bs and "REPORT_FILE_RE" in bs,
+          "%s build_report.py prunes >30-day listing-brief-*.html/.pdf after a successful write" % label)
+    check("至少要保留 1 个来源" in bs and "未重复添加" in bs and "未发信" in bs,
+          "%s build_report.py enforces one remaining source, rejects duplicate domains and notes config-only writes" % label)
+    check("os.replace" in bs and "json.load(fh) != cfg" in bs,
+          "%s build_report.py writes config.json atomically and re-reads it to verify the JSON" % label)
 
     # ---------- fetch_photo.py (static) ----------
     fs = read_text(os.path.join(folder, "scripts", "fetch_photo.py"))
@@ -284,6 +315,9 @@ def validate_folder(folder, label, expect_name=None):
     check(cfg.get("currency") == "CAD" and cfg.get("language") in ("zh-CN", "en"), "%s config currency/language ok" % label)
     check("以 Muse 设置的语言为准" in cfg.get("_note", "") and "兜底" in cfg.get("_note", ""),
           "%s config.json note says language follows Muse's setting and the value is only a fallback" % label)
+    check("至少保留 1 个" in cfg.get("_note", "") and "按域名查重" in cfg.get("_note", "")
+          and "超过 30 天" in cfg.get("_note", "") and "更新技能包会重置" in cfg.get("_note", ""),
+          "%s config.json note documents min-one source, domain dedupe, 30-day cleanup and reset on skill update" % label)
     check(cfg.get("browser_mode") in ("auto", "cloud", "local"), "%s config browser_mode ok" % label, cfg.get("browser_mode"))
     check(isinstance(cfg.get("recipient_email"), str) and cfg.get("recipient_email") == "", "%s recipient_email starts empty (not forced)" % label, repr(cfg.get("recipient_email")))
     sites = cfg.get("sites") or []
@@ -649,6 +683,111 @@ def selftest_build(skill_dir, label, tpl):
                   "%s omitted labels and disclaimer are filled with defaults" % label)
             check("4010 - 4670 Assembly Way, Burnaby, BC V5H 0H3 · 房源简报" in shtml,
                   "%s omitted TITLE defaults to <ADDRESS>, <ADDRESS_SUB> · 房源简报" % label)
+
+        # ---------- settings flags: config.json read/write, validation, min-one source ----------
+        cfg_path = os.path.join(skill_dir, "config.json")
+
+        def cfg_now():
+            with open(cfg_path, "r", encoding="utf-8") as fh:
+                return json.load(fh)
+
+        before = cfg_now()
+        rc, out = run(["--config-show"])
+        check(rc == 0 and "来源网站（2）" in out and "HouseSigma" in out and "Realtor.ca" in out
+              and "默认收件人：未设置" in out and "默认抄送：未设置" in out,
+              "%s --config-show lists sources and unset defaults" % label, out[:200] if rc else "")
+
+        rc, out = run(["--set-recipient", "a@example.com, b@example.com"])
+        c = cfg_now()
+        check(rc == 0 and c.get("recipient_email") == "a@example.com, b@example.com"
+              and c.get("sites") == before.get("sites") and c.get("currency") == "CAD"
+              and c.get("language") == before.get("language") and c.get("_note") == before.get("_note")
+              and c.get("browser_mode") == before.get("browser_mode"),
+              "%s --set-recipient writes valid emails and keeps every other config field" % label, out[:200])
+        rc, out = run(["--set-recipient", "not-an-email"])
+        check(rc != 0 and "FAIL" in out and cfg_now().get("recipient_email") == "a@example.com, b@example.com",
+              "%s --set-recipient rejects a bad address without writing" % label, out[:200])
+        rc, out = run(["--set-recipient", "a@b.com, c@d.com, e@f.com, g@h.com"])
+        check(rc != 0 and "最多 3 个" in out and cfg_now().get("recipient_email") == "a@example.com, b@example.com",
+              "%s --set-recipient rejects more than 3 addresses" % label, out[:200])
+        rc, out = run(["--set-cc", "c@example.com"])
+        check(rc == 0 and cfg_now().get("cc_email") == "c@example.com" and "未发信" in out,
+              "%s --set-cc writes the default cc (config only, no mail)" % label, out[:200])
+        rc, out = run(["--clear-cc"])
+        check(rc == 0 and cfg_now().get("cc_email") == "" and "已清除" in out,
+              "%s --clear-cc empties the default cc" % label, out[:200])
+        rc, out = run(["--config-show"])
+        check("默认收件人：a@example.com, b@example.com" in out and "默认抄送：未设置" in out,
+              "%s --config-show reflects stored defaults" % label, out[:200])
+        rc, out = run(["--clear-recipient"])
+        check(rc == 0 and cfg_now().get("recipient_email") == "", "%s --clear-recipient empties the default recipient" % label, out[:200])
+        rc, out = run(["--clear-recipient"])
+        check(rc == 0 and "本来就是空的" in out, "%s --clear-recipient on an empty value reports a no-op" % label, out[:200])
+
+        rc, out = run(["--add-site", "Condos.ca=https://www.condos.ca/"])
+        c = cfg_now()
+        check(rc == 0 and len(c.get("sites", [])) == 3 and c["sites"][-1] == {"name": "Condos.ca", "domain": "condos.ca"},
+              "%s --add-site appends {name, domain} with a normalised domain" % label, out[:200])
+        rc, out = run(["--add-site", "Dup=www.condos.ca"])
+        check(rc != 0 and "已存在" in out and len(cfg_now().get("sites", [])) == 3,
+              "%s --add-site rejects duplicate domains (ignores protocol/www/case)" % label, out[:200])
+        rc, out = run(["--remove-site", "Condos.ca"])
+        check(rc == 0 and len(cfg_now().get("sites", [])) == 2, "%s --remove-site removes by name" % label, out[:200])
+        rc, out = run(["--remove-site", "realtor.ca"])
+        check(rc == 0 and len(cfg_now().get("sites", [])) == 1, "%s --remove-site removes by domain" % label, out[:200])
+        rc, out = run(["--remove-site", "HouseSigma"])
+        check(rc != 0 and "至少要保留 1 个来源" in out and len(cfg_now().get("sites", [])) == 1,
+              "%s --remove-site refuses to remove the last remaining source" % label, out[:200])
+        rc, out = run(["--add-site", "Realtor.ca=realtor.ca"])
+        check(rc == 0 and len(cfg_now().get("sites", [])) == 2, "%s --add-site restores a second source" % label, out[:200])
+
+        # ---------- --clean-reports: only listing-brief-*.html/.pdf, count is report stems ----------
+        home2 = os.path.join(tmp, "home2")
+        rdir2 = os.path.join(home2, "workspace", "property_listing_reports")
+        os.makedirs(rdir2, exist_ok=True)
+        for n in ["listing-brief-a-20260101.html", "listing-brief-a-20260101.pdf",
+                  "listing-brief-b-20260102.html", "notes.txt", "other.pdf", "summary.html"]:
+            with open(os.path.join(rdir2, n), "w", encoding="utf-8") as fh:
+                fh.write("x")
+        env2 = {"HOME": home2, "USERPROFILE": home2}
+        rc, out = run(["--clean-reports"], env2)
+        left = sorted(os.listdir(rdir2))
+        check(rc == 0 and "已清理 2 份房源报告" in out and left == ["notes.txt", "other.pdf", "summary.html"],
+              "%s --clean-reports deletes only listing-brief-*.html/.pdf and counts report pairs" % label, (out[:160], left))
+        rc, out = run(["--clean-reports"], env2)
+        check(rc == 0 and "没有可清理的房源报告" in out,
+              "%s --clean-reports on an empty folder says there is nothing to clear" % label, out[:160])
+        nodir = os.path.join(tmp, "home_nodir")
+        rc, out = run(["--clean-reports"], {"HOME": nodir, "USERPROFILE": nodir})
+        check(rc == 0 and "没有可清理的房源报告" in out,
+              "%s --clean-reports on a missing reports folder does not fail" % label, out[:160])
+
+        # ---------- auto-cleanup: >30-day reports disappear silently after a successful write ----------
+        home3 = os.path.join(tmp, "home3")
+        rdir3 = os.path.join(home3, "workspace", "property_listing_reports")
+        os.makedirs(rdir3, exist_ok=True)
+        old_ts = time.time() - 31 * 86400
+        recent_ts = time.time() - 5 * 86400
+
+        def touch(name, ts):
+            p = os.path.join(rdir3, name)
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write("old")
+            os.utime(p, (ts, ts))
+            return p
+
+        old_html = touch("listing-brief-old-one-20260101.html", old_ts)
+        old_pdf = touch("listing-brief-old-one-20260101.pdf", old_ts)
+        old_other = touch("notes-old.txt", old_ts)
+        keep_recent = touch("listing-brief-recent-20261230.html", recent_ts)
+        target = os.path.join(rdir3, "listing-brief-new-20270102.html")
+        rc, out = run([dpath, "--out", target], {"HOME": home3, "USERPROFILE": home3})
+        check(rc == 0 and os.path.exists(target)
+              and not os.path.exists(old_html) and not os.path.exists(old_pdf)
+              and os.path.exists(old_other) and os.path.exists(keep_recent)
+              and "清理" not in out and "OK:" in out,
+              "%s auto-cleanup removes >30-day reports silently, keeps recent ones and other files" % label,
+              (out[-160:], sorted(os.listdir(rdir3))))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

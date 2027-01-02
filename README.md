@@ -15,7 +15,7 @@ property_listing_report/                  # 这是 Muse 识别的技能文件夹
 │   ├── report-template.html              # 报告模板：纯 CSS、零 JS、零外部依赖；中英双语 + 顶栏一键切换
 │   └── favicon.svg                       # 报告标签页图标源文件（已内联进模板，运行时不需要单独带）
 ├── scripts/
-│   ├── build_report.py                   # 模板填充 + 自动校验脚本（仅标准库）：读 JSON 数据（支持成对简写与省略默认值）→ 出 HTML
+│   ├── build_report.py                   # 模板填充 + 自动校验（仅标准库）→ 出 HTML；兼做设置管理与清理（--config-show / --add-site / --remove-site / --clean-reports 等）
 │   └── fetch_photo.py                    # 挂牌照片脚本（仅标准库，可用 Pillow/ffmpeg）：下载或读本地截图 → 校验/压缩 ≤1MB → 写入数据 JSON
 └── references/
     ├── sources.md                        # 来源检索与字段表：HouseSigma / Realtor.ca 的 URL、搜索、字段位置、口径与同构字段表（按需读取）
@@ -61,15 +61,36 @@ include_in_prompt: false
 
 | 字段 | 当前值 | 说明 |
 |---|---|---|
-| `sites` | HouseSigma / Realtor.ca | **来源数组**，可追加更多 `{name, domain}`；报告按来源数自适应（来源卡片一条一个） |
+| `sites` | HouseSigma / Realtor.ca | **来源数组**，可追加更多 `{name, domain}`，至少保留 1 个；可对话查看 / 增删；报告按来源数自适应（来源卡片一条一个） |
 | `language` | `zh-CN` | 只作兜底（`zh-CN` / `en`）：对话与报告默认语言均以 Muse 设置的语言为准（设为中文→中文，设为其他任何语言→英文）；报告始终中英双语 |
 | `browser_mode` | `auto` | `auto` 当前已在用你本机 Chrome 就沿用其登录态，否则用对话内云浏览器 + 请你接管登录；`cloud` 只用云浏览器；`local` 强制本机 Chrome 扩展（仅桌面） |
-| `recipient_email` | 空 | **默认收件人，可留空、不强制**；留空时使用中问一次，不填/跳过就只交付报告；填了且同意才写回 |
-| `cc_email` | 空 | 可选抄送 |
+| `recipient_email` | 空 | **默认收件人，可留空、不强制**；留空时使用中问一次，不填/跳过就只交付报告；可对话设置（见下节） |
+| `cc_email` | 空 | 可选默认抄送，可对话设置 |
 
-**收件人规则**：优先级为 你本次临时指定（"发到 a@b.com"，可 1–3 个；只对本次生效、不改 config）> `recipient_email` > 都没有时，在报告生成后**只问一次**，可回「先不发」，之后不追问。只有你明确说「设为默认」才写回。
+**收件人规则**：优先级为 你本次临时指定（"发到 a@b.com"，可 1–3 个；只对本次生效、不改 config）> `recipient_email`（含 `cc_email` 抄送）> 都没有时，在报告生成后**只问一次**，可回「先不发」，之后不追问。要长期生效用下节的设置指令，或明确说「设为默认」。
 
-**加第三个来源**：在 `sites` 里追加 `{"name": "...", "domain": "..."}`，再照 `references/sources.md` 里 HouseSigma / Realtor.ca 的写法给新站补一小节抽取规则即可；报告模板和流程不用动。
+**加第三个来源**：直接说 `加上房源网站 condos.ca`（先实测能用才写入，并在 `references/sources.md` 末尾补一小节规则）；报告模板和流程不用动。
+
+## 设置与清理（对话指令）
+
+不用改 `config.json`，直接在对话里说（宾语带「房源」域词就能认出是本技能；正在做房源报告的对话里可省略）。这些指令不生成报告、不发信：
+
+| 想做什么 | 可以这样说 | 英文说法 |
+|---|---|---|
+| 查看当前设置 | `查看房源设置` | `show listing report settings` |
+| 查来源网站 | `查看房源网站` | `list listing sources` |
+| 增加来源 | `加上房源网站 condos.ca` | `add condos.ca to listing sources` |
+| 删除来源 | `去掉房源来源 Realtor.ca` | `remove Realtor.ca from listing sources` |
+| 设默认收件人 | `把房源简报默认收件人设为 a@b.com`（1–3 个，逗号分隔） | `set default recipient for listing reports to a@b.com` |
+| 设默认抄送 | `房源简报默认抄送设为 c@d.com` | `set default cc for listing reports to c@d.com` |
+| 清除默认邮箱 | `清除房源默认收件人` / `清除房源默认抄送` | `clear listing report default recipient` |
+| 清理全部报告 | `清理房源报告`、`清理全部房源报告`、`清理一下房源报告` | `clear listing reports` |
+
+- **来源网站至少保留 1 个**：只剩 1 个时拒绝删除并提示先加后删；按域名查重（忽略协议、`www.`、大小写、结尾斜杠）；新增前先实测该站能不能用，能用才加入；超过 5 个会提醒检索变慢。
+- **默认收件人 / 抄送**只写配置、不发信；格式不对或超过 3 个会指出、不写入。
+- **清理房源报告**只删 `~/workspace/property_listing_reports/` 下全部 `listing-brief-*.html` 与同名 `.pdf`，不碰其他文件，完成后回一行「已清理 N 份房源报告」（目录空则回没有可清理的报告）。
+- **自动清理**：每次新报告写入成功后，脚本静默删除报告目录中修改时间超过 30 天的 `listing-brief-*.html` 与同名 `.pdf`，不回报、不提示；历史报告随时可重新生成。
+- 设置存放在技能目录的 `config.json`，**更新技能包会重置**来源网站与默认邮箱，更新后重新说一次即可。
 
 ## 触发方式（中英文皆可）
 

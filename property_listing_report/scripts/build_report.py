@@ -4,6 +4,11 @@
 Usage:
   python3 scripts/build_report.py data.json [--out PATH]
   python3 scripts/build_report.py --schema
+  python3 scripts/build_report.py --config-show
+  python3 scripts/build_report.py --set-recipient "a@b.com[, c@d.com]" | --clear-recipient
+  python3 scripts/build_report.py --set-cc "a@b.com[, c@d.com]" | --clear-cc
+  python3 scripts/build_report.py --add-site "Name=domain" | --remove-site "Name or domain"
+  python3 scripts/build_report.py --clean-reports
 
 The script reads assets/report-template.html from the sibling assets/
 folder of its own skill directory (so it works wherever Muse installed
@@ -13,7 +18,11 @@ writes the report to
 ~/workspace/property_listing_reports/listing-brief-<slug>-<date>.html
 (or the --out path). Exit code 0 means the file was written and every
 check passed; otherwise the failed items are printed and nothing is
-written. Stdlib only, Python 3.6+.
+written. After a successful write inside the reports folder, reports
+older than 30 days (listing-brief-*.html and their .pdf) are removed
+silently. The config/cleanup flags above edit config.json (keeping its
+other fields), enforce at least one source, and clear the reports
+folder. Stdlib only, Python 3.6+.
 
 Data file conveniences (full spec in references/placeholder-spec.md):
 - Paired keys X_ZH / X_EN may be written as "X": ["中文", "English"]
@@ -33,6 +42,7 @@ import json
 import os
 import re
 import sys
+import time
 import unicodedata
 
 # Keep status lines printable even on a non-UTF-8 console (e.g. cp1252 Windows).
@@ -48,6 +58,11 @@ TEMPLATE_PATH = os.path.join(SKILL_DIR, "assets", "report-template.html")
 DEFAULT_OUT_DIR = os.path.join("~", "workspace", "property_listing_reports")
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 EMPTY_OK = {"LANG_EN_CHECKED", "HERO_IMAGE_URL"}
+CONFIG_PATH = os.path.join(SKILL_DIR, "config.json")
+RETENTION_DAYS = 30
+MAX_EMAILS = 3
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+REPORT_FILE_RE = re.compile(r"^listing-brief-[A-Za-z0-9._-]+\.(?:html|pdf)$")
 MAX_HTML_BYTES = 1600 * 1024
 MAX_PHOTO_BYTES = 1024 * 1024
 LIMITS = {
@@ -587,6 +602,278 @@ def resolve_out(args, data, fails):
     return os.path.join(out_dir, "listing-brief-%s-%s.html" % (slug, date))
 
 
+# ---------- settings & report cleanup (via build_report.py flags) ----------
+
+def reports_dir():
+    return os.path.abspath(os.path.expanduser(DEFAULT_OUT_DIR))
+
+
+def is_report_file(name):
+    return bool(REPORT_FILE_RE.match(name))
+
+
+def load_config(fails):
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except Exception as exc:  # noqa: BLE001
+        fails.append("读不了 config.json：%s" % exc)
+        return None
+    if not isinstance(cfg, dict):
+        fails.append("config.json 顶层必须是对象")
+        return None
+    return cfg
+
+
+def save_config(cfg, fails):
+    """Write config.json atomically, then re-read it and verify the JSON."""
+    tmp = CONFIG_PATH + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(cfg, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        with open(tmp, "r", encoding="utf-8") as fh:
+            if json.load(fh) != cfg:
+                fails.append("配置序列化后重读不一致，未写入")
+                return False
+        os.replace(tmp, CONFIG_PATH)
+        with open(CONFIG_PATH, "r", encoding="utf-8") as fh:
+            back = json.load(fh)
+        if back != cfg:
+            fails.append("重读 config.json 不一致")
+            return False
+    except Exception as exc:  # noqa: BLE001
+        fails.append("写不了 config.json：%s" % exc)
+        return False
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    return True
+
+
+def parse_emails(raw, field, fails):
+    parts = [p.strip() for p in str(raw).replace(";", ",").split(",") if p.strip()]
+    if not parts:
+        fails.append("%s 不能为空；要清空请用 --clear-%s" % (field, "recipient" if field == "默认收件人" else "cc"))
+        return None
+    if len(parts) > MAX_EMAILS:
+        fails.append("%s 最多 %d 个，给了 %d 个" % (field, MAX_EMAILS, len(parts)))
+        return None
+    bad = [p for p in parts if not EMAIL_RE.match(p)]
+    if bad:
+        fails.append("%s 邮箱格式不对：%s" % (field, ", ".join(bad)))
+        return None
+    seen, uniq = set(), []
+    for p in parts:
+        if p.lower() not in seen:
+            seen.add(p.lower())
+            uniq.append(p)
+    return ", ".join(uniq)
+
+
+def norm_domain(d):
+    d = str(d).strip().lower()
+    d = re.sub(r"^https?://", "", d).split("/")[0]
+    if d.startswith("www."):
+        d = d[4:]
+    return d.rstrip("/")
+
+
+def site_names(sites):
+    return "、".join(str(s.get("name")) for s in sites if isinstance(s, dict))
+
+
+def prune_old_reports(keep_path, days=RETENTION_DAYS, now=None):
+    """Silently remove listing-brief-*.html/.pdf older than `days` in the reports folder."""
+    d = reports_dir()
+    if not os.path.isdir(d):
+        return
+    cutoff = (time.time() if now is None else now) - days * 86400
+    keep = os.path.abspath(keep_path) if keep_path else None
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    for n in names:
+        if not is_report_file(n):
+            continue
+        p = os.path.join(d, n)
+        if keep and os.path.abspath(p) == keep:
+            continue
+        try:
+            if os.path.isfile(p) and os.path.getmtime(p) < cutoff:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def run_manage(args):
+    """Handle the config/cleanup flags. Returns an exit code, or None if no flag was given."""
+    fails = []
+    if args.clean_reports:
+        d = reports_dir()
+        stems, error = set(), None
+        if os.path.isdir(d):
+            try:
+                for n in sorted(os.listdir(d)):
+                    p = os.path.join(d, n)
+                    if is_report_file(n) and os.path.isfile(p):
+                        os.remove(p)
+                        stems.add(n.rsplit(".", 1)[0])
+            except OSError as exc:
+                error = exc
+        if error is not None:
+            print("FAIL: 清理报告失败：%s" % error)
+            return 1
+        if stems:
+            print("OK: 已清理 %d 份房源报告" % len(stems))
+        else:
+            print("OK: 没有可清理的房源报告")
+        return 0
+
+    if args.config_show:
+        cfg = load_config(fails)
+        if cfg is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        sites = [s for s in (cfg.get("sites") or []) if isinstance(s, dict)]
+        listed = "、".join("%s（%s）" % (s.get("name"), s.get("domain")) for s in sites) or "未设置"
+        recipient = str(cfg.get("recipient_email") or "").strip() or "未设置"
+        cc = str(cfg.get("cc_email") or "").strip() or "未设置"
+        print("来源网站（%d）：%s" % (len(sites), listed))
+        print("默认收件人：%s" % recipient)
+        print("默认抄送：%s" % cc)
+        return 0
+
+    if args.set_recipient is not None or args.clear_recipient:
+        cfg = load_config(fails)
+        if cfg is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        if args.clear_recipient:
+            if str(cfg.get("recipient_email") or "").strip():
+                cfg["recipient_email"] = ""
+                if not save_config(cfg, fails):
+                    for f in fails:
+                        print("FAIL:", f)
+                    return 1
+                print("OK: 默认收件人已清除")
+            else:
+                print("OK: 默认收件人本来就是空的")
+            return 0
+        value = parse_emails(args.set_recipient, "默认收件人", fails)
+        if value is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        cfg["recipient_email"] = value
+        if not save_config(cfg, fails):
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        print("OK: 默认收件人已设为 %s（只改配置，未发信）" % value)
+        return 0
+
+    if args.set_cc is not None or args.clear_cc:
+        cfg = load_config(fails)
+        if cfg is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        if args.clear_cc:
+            if str(cfg.get("cc_email") or "").strip():
+                cfg["cc_email"] = ""
+                if not save_config(cfg, fails):
+                    for f in fails:
+                        print("FAIL:", f)
+                    return 1
+                print("OK: 默认抄送已清除")
+            else:
+                print("OK: 默认抄送本来就是空的")
+            return 0
+        value = parse_emails(args.set_cc, "默认抄送", fails)
+        if value is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        cfg["cc_email"] = value
+        if not save_config(cfg, fails):
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        print("OK: 默认抄送已设为 %s（只改配置，未发信）" % value)
+        return 0
+
+    if args.add_site is not None:
+        raw = str(args.add_site).strip()
+        name, sep, domain = raw.partition("=")
+        if not sep:
+            name, domain = raw, raw
+        name, domain = name.strip(), norm_domain(domain)
+        cfg = load_config(fails)
+        if cfg is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        sites = cfg.get("sites")
+        if not isinstance(sites, list):
+            print("FAIL: config.json 的 sites 不是数组")
+            return 1
+        if not name or "." not in domain or " " in domain:
+            print("FAIL: 来源格式应为 --add-site \"名称=域名\"（如 Condos.ca=condos.ca）")
+            return 1
+        for s in sites:
+            if isinstance(s, dict) and norm_domain(s.get("domain", "")) == domain:
+                print("FAIL: 来源已存在：%s（%s），未重复添加" % (s.get("name"), s.get("domain")))
+                return 1
+        sites.append({"name": name, "domain": domain})
+        cfg["sites"] = sites
+        if not save_config(cfg, fails):
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        print("OK: 已添加来源 %s（%s），当前 %d 个来源：%s" % (name, domain, len(sites), site_names(sites)))
+        if len(sites) > 5:
+            print("WARN: 来源超过 5 个，检索会明显变慢")
+        return 0
+
+    if args.remove_site is not None:
+        raw = str(args.remove_site).strip()
+        cfg = load_config(fails)
+        if cfg is None:
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        sites = cfg.get("sites")
+        if not isinstance(sites, list) or not sites:
+            print("FAIL: config.json 里没有可移除的来源")
+            return 1
+        hit = [i for i, s in enumerate(sites) if isinstance(s, dict) and (
+            str(s.get("name", "")).strip().lower() == raw.lower()
+            or norm_domain(s.get("domain", "")) == norm_domain(raw))]
+        if not hit:
+            print("FAIL: 没找到来源 %s；当前来源：%s" % (raw, site_names(sites)))
+            return 1
+        if len(sites) <= 1:
+            print("FAIL: 至少要保留 1 个来源，现在只剩 %s；先加新来源再删" % site_names(sites))
+            return 1
+        removed = sites.pop(hit[0])
+        cfg["sites"] = sites
+        if not save_config(cfg, fails):
+            for f in fails:
+                print("FAIL:", f)
+            return 1
+        print("OK: 已移除 %s，当前 %d 个来源：%s" % (removed.get("name"), len(sites), site_names(sites)))
+        return 0
+
+    return None
+
+
 def build_schema(tpl):
     fields, repeats, optional = schema_of(tpl)
     return {
@@ -607,7 +894,19 @@ def main(argv=None):
     ap.add_argument("data", nargs="?", help="JSON data file")
     ap.add_argument("--out", help="output HTML path (default ~/workspace/property_listing_reports/listing-brief-<slug>-<date>.html)")
     ap.add_argument("--schema", action="store_true", help="print the JSON keys, defaults and hints the current template expects, then exit")
+    ap.add_argument("--config-show", action="store_true", help="print current sources, default recipient and default cc from config.json, then exit")
+    ap.add_argument("--set-recipient", metavar="EMAILS", help="set default recipient(s) in config.json (1-3, comma-separated) without sending mail")
+    ap.add_argument("--set-cc", metavar="EMAILS", help="set default cc(s) in config.json (1-3, comma-separated) without sending mail")
+    ap.add_argument("--clear-recipient", action="store_true", help="clear default recipient in config.json")
+    ap.add_argument("--clear-cc", action="store_true", help="clear default cc in config.json")
+    ap.add_argument("--add-site", metavar="NAME=DOMAIN", help="add a source site to config.json (duplicate domains are rejected)")
+    ap.add_argument("--remove-site", metavar="NAME_OR_DOMAIN", help="remove a source site from config.json (the last remaining source cannot be removed)")
+    ap.add_argument("--clean-reports", action="store_true", help="delete all listing-brief-*.html and *.pdf in the reports folder, then exit")
     args = ap.parse_args(argv)
+
+    managed = run_manage(args)
+    if managed is not None:
+        return managed
 
     tpl = read_template()
     if args.schema:
@@ -651,6 +950,8 @@ def main(argv=None):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
+    if os.path.abspath(os.path.dirname(out_path)) == reports_dir():
+        prune_old_reports(out_path)
     print("OK: %s (%.1f KB)，自动校验全部通过" % (out_path, os.path.getsize(out_path) / 1024.0))
     return 0
 

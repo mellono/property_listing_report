@@ -1,6 +1,7 @@
 # Local-only artifacts (kept out of the repository, shipped as release assets or used for testing only)
 /property_listing_report.zip
 /listing-brief-*.html
+/房源报告技能安装指南.md
 
 __pycache__/
 *.pyc
